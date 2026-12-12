@@ -1,210 +1,175 @@
 using Sandbox;
-using Sandbox.UI;
 
 namespace Cinema;
 
-public partial class Player
+public sealed partial class Player
 {
     /// <summary>
-    /// Entity the player is currently using via their interaction key.
+    /// The usable the player is currently using via their interaction key.
     /// </summary>
-    [Net]
-    public Entity Using { get; protected set; }
-    public Vector3 UsePoint { get; protected set; }
+    public ICinemaUse Using { get; private set; }
+    public Vector3 UsePoint { get; private set; }
     public float InteractRange => 85;
     public bool HideUsePrompt { get; set; } = false;
-    public bool IsUsingSomething => Using != null;
+    public bool IsUsingSomething => Using is Component c && c.IsValid();
 
-    public bool IsUseDisabled()
+    public bool IsUseDisabled() => IsMenuOpen;
+
+    /// <summary>
+    /// Runs on the owning client. Interactables that change shared state should forward
+    /// to the host themselves (e.g. with <c>[Rpc.Host]</c>) from <see cref="ICinemaUse.OnUse"/>.
+    /// </summary>
+    private void TickUse()
     {
-        var heldItemIsUsable = ActiveChild is IUse use && use.IsUsable(this);
-        return IsMenuOpen || heldItemIsUsable;
-    }
-
-    protected virtual void TickPlayerUse()
-    {
-        PlayerUseServer();
-    }
-
-    internal void PlayerUseServer()
-    {
-        // This is serverside only
-        if (!Game.IsServer)
-            return;
-
-        // Turn prediction off
-        using (Prediction.Off())
+        if (Input.Pressed("use"))
         {
-            if (Input.Pressed("use"))
-            {
-                if (IsToggleUseEntity(Using))
-                {
-                    StopUsing();
-                    return;
-                }
-
-                Using = FindUsable();
-
-                if (Using == null && !IsUseDisabled())
-                {
-                    UseFail();
-                    return;
-                }
-
-                if (Using is not IUse usable) return;
-
-                if (usable.OnUse(this))
-                    return;
-
-                StopUsing();
-                return;
-            }
-
-            if (!Using.IsValid())
-                return;
-
-            // Moved too far away while using
-            if (UsePoint.DistanceSquared(EyePosition) > InteractRange * InteractRange)
+            if (IsToggleUse(Using))
             {
                 StopUsing();
                 return;
             }
 
-            if (IsToggleUseEntity(Using)) return;
+            Using = FindUsable();
 
-            if (!Input.Down("use"))
+            if (Using == null && !IsUseDisabled())
             {
-                StopUsing();
+                UseFail();
                 return;
             }
 
-            if (Using is IUse use && use.OnUse(this))
+            if (Using == null)
                 return;
 
-            if (Using is ICinemaUse cinemaUse && cinemaUse.ToggleUse)
+            if (Using.OnUse(this))
                 return;
 
             StopUsing();
+            return;
         }
+
+        if (!IsUsingSomething)
+            return;
+
+        // Moved too far away while using
+        if (UsePoint.DistanceSquared(EyePosition) > InteractRange * InteractRange)
+        {
+            StopUsing();
+            return;
+        }
+
+        if (IsToggleUse(Using))
+            return;
+
+        if (!Input.Down("use"))
+        {
+            StopUsing();
+            return;
+        }
+
+        if (Using.OnUse(this))
+            return;
+
+        StopUsing();
     }
 
     /// <summary>
-    /// Find a usable entity for this player to use
+    /// Find a usable for this player to use.
     /// </summary>
-    public virtual Entity FindUsable(bool includeUnable = false)
+    public ICinemaUse FindUsable(bool includeUnable = false)
     {
         if (IsUseDisabled())
             return null;
 
+        var end = EyePosition + EyeRotation.Forward * InteractRange;
+
         // First try a direct 0 width line
-        var tr = Trace
-            .Ray(EyePosition, EyePosition + EyeRotation.Forward * InteractRange)
-            .Ignore(this)
+        var tr = Scene.Trace.Ray(EyePosition, end)
+            .IgnoreGameObjectHierarchy(GameObject)
             .Run();
 
-        // See if any of the parent entities are usable if we ain't.
-        var ent = tr.Entity;
-        while (ent.IsValid() && !IsValidUseEntity(ent, includeUnable))
-        {
-            ent = ent.Parent;
-        }
+        var usable = GetValidUsable(tr.GameObject, includeUnable);
 
         // Nothing found, try a wider search
-        if (!IsValidUseEntity(ent))
+        if (usable == null)
         {
-            tr = Trace
-                .Ray(EyePosition, EyePosition + EyeRotation.Forward * InteractRange)
+            tr = Scene.Trace.Ray(EyePosition, end)
                 .Radius(15)
-                .Ignore(this)
-                .EntitiesOnly()
+                .IgnoreGameObjectHierarchy(GameObject)
                 .Run();
 
-            // See if any of the parent entities are usable if we ain't.
-            ent = tr.Entity;
-            while (ent.IsValid() && !IsValidUseEntity(ent, includeUnable))
-            {
-                ent = ent.Parent;
-            }
-
-            // Still no good? Bail.
-            if (!IsValidUseEntity(ent, includeUnable))
+            usable = GetValidUsable(tr.GameObject, includeUnable);
+            if (usable == null)
                 return null;
         }
 
         UsePoint = tr.HitPosition;
-        return ent;
+        return usable;
     }
 
     /// <summary>
-    /// Returns if the entity is a valid usable entity
+    /// Walks up from the hit object looking for a usable component, like the old parent-entity search.
     /// </summary>
-    protected bool IsValidUseEntity(Entity e, bool includeUnable = false)
+    private ICinemaUse GetValidUsable(GameObject obj, bool includeUnable)
     {
-        if (e == null)
-            return false;
-        if (e is not IUse use)
-            return false;
-        if (!use.IsUsable(this))
+        while (obj.IsValid())
         {
-            if (includeUnable && use is ICinemaUse cinemaUse)
+            foreach (var use in obj.Components.GetAll<ICinemaUse>())
             {
-                return cinemaUse.ShowCannotUsePrompt;
+                if (IsValidUse(use, includeUnable))
+                    return use;
             }
-            return false;
+
+            obj = obj.Parent;
         }
 
-        return true;
+        return null;
     }
 
-    protected static bool IsToggleUseEntity(Entity e)
+    private bool IsValidUse(ICinemaUse use, bool includeUnable)
     {
-        return e is not null && e is ICinemaUse cinemaUse && cinemaUse.ToggleUse;
+        if (use is Component { Enabled: false })
+            return false;
+
+        if (use.IsUsable(this))
+            return true;
+
+        return includeUnable && use.ShowCannotUsePrompt;
     }
+
+    private static bool IsToggleUse(ICinemaUse use) => use is not null && use.ToggleUse;
 
     /// <summary>
     /// Player tried to use something but there was nothing there.
     /// Tradition is to give a disappointed boop.
     /// </summary>
-    protected virtual void UseFail()
+    private void UseFail()
     {
-        PlaySound("player_use_fail");
+        Sound.Play("player_use_fail", WorldPosition);
     }
 
     /// <summary>
-    /// Tells the player pawn to stop using an entity.
-    /// Used internally but can also be called from the entity itself or an other external method.
-    /// Returns true if the entity was successfully stopped being used.
-    /// Use with caution.
+    /// Tells the player to stop using the current usable. Returns true if it was stopped.
     /// </summary>
-    public bool StopUsing(Entity entity = null)
+    public bool StopUsing(ICinemaUse usable = null)
     {
-        if (entity == null)
-        {
-            entity = Using;
-        }
+        usable ??= Using;
 
         if (!IsUsingSomething)
         {
-            Log.Warning($"Not using entity: {entity}");
+            Log.Warning($"Not using anything: {usable}");
             return false;
         }
 
-        if (entity != Using)
+        if (usable != Using)
         {
-            Log.Warning($"Using another entity: {Using} but told to stop using {entity}");
+            Log.Warning($"Using another: {Using} but told to stop using {usable}");
             return false;
         }
 
-        var canStopUsing = true;
-
-        if (Using is ICinemaUse cinemaUse)
-        {
-            canStopUsing = cinemaUse.OnStopUse(this);
-        }
-
-        if (canStopUsing) Using = null;
+        var canStopUsing = Using.OnStopUse(this);
+        if (canStopUsing)
+            Using = null;
 
         return canStopUsing;
     }
-
 }

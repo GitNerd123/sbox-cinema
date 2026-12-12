@@ -1,29 +1,15 @@
-﻿using Sandbox;
-using System.ComponentModel;
+using Sandbox;
 
 namespace Cinema;
 
-public partial class Player
+public sealed partial class Player
 {
-    [Net, Predicted, Browsable(false)]
-    public Vector3 EyeLocalPosition { get; set; }
+    // Eye state is derived from the synced EyeAngles and the transform now, rather than networked directly.
+    public Vector3 EyeLocalPosition => Vector3.Up * _eyeHeight;
+    public Rotation EyeLocalRotation => WorldRotation.Inverse * EyeAngles.ToRotation();
 
-    [Net, Predicted, Browsable(false)]
-    public Rotation EyeLocalRotation { get; set; }
+    public Vector3 EyePosition => WorldPosition + EyeLocalPosition;
+    public Rotation EyeRotation => EyeAngles.ToRotation();
 
-    [Browsable(false)]
-    public Vector3 EyePosition
-    {
-        get => Transform.PointToWorld(EyeLocalPosition);
-        set => EyeLocalPosition = Transform.PointToLocal(value);
-    }
-
-    [Browsable(false)]
-    public Rotation EyeRotation
-    {
-        get => Transform.RotationToWorld(EyeLocalRotation);
-        set => EyeLocalRotation = Transform.RotationToLocal(value);
-    }
-
-    public override Ray AimRay => new Ray(EyePosition, EyeRotation.Forward);
+    public Ray AimRay => new(EyePosition, EyeRotation.Forward);
 }

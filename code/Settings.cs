@@ -15,11 +15,11 @@ public partial class Settings
             {
                 _instance = new Settings();
 
-                if ( FileSystem.OrganizationData.FileExists(SettingsFilename) )
+                if ( FileSystem.Data.FileExists(SettingsFilename) )
                 {
                     try
                     {
-                        _instance = FileSystem.OrganizationData.ReadJson<Settings>(
+                        _instance = FileSystem.Data.ReadJson<Settings>(
                             SettingsFilename
                         );
 
@@ -67,12 +67,12 @@ public partial class Settings
     public float MusicVolume => (float)Values["MusicVolume"];
 
     [JsonIgnore]
-    public float AmbienceVolume => (float)Values["AmbienceVolume"];
+    public float AmbienceVolume => Values.TryGetValue("AmbienceVolume", out var v) ? (float)v : 0.5f;
 
     public readonly static string SettingsFilename = "cinema-settings.json";
 
     public void Save()
     {
-        FileSystem.OrganizationData.WriteJson(SettingsFilename, this);
+        FileSystem.Data.WriteJson(SettingsFilename, this);
     }
 }

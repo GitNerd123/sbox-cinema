@@ -2,6 +2,7 @@
 using System;
 
 namespace Cinema;
+
 public static class ScreenHelper
 {
     /// <summary>
@@ -10,16 +11,19 @@ public static class ScreenHelper
     /// values may be used in <c>Panel</c> styles as <c>Length.Fraction</c>.
     /// </summary>
     /// <param name="bbox">A worldspace 3D bounding box.</param>
-    public static Rect ToFractionalScreenBounds(this BBox bbox)
+    /// <param name="camera">The camera to project with.</param>
+    public static Rect ToFractionalScreenBounds(this BBox bbox, CameraComponent camera)
     {
         float xLow = float.PositiveInfinity;
         float xHigh = float.NegativeInfinity;
         float yLow = float.PositiveInfinity;
         float yHigh = float.NegativeInfinity;
 
+        var size = Screen.Size;
+
         foreach (var corner in bbox.Corners)
         {
-            var screenPos = corner.ToScreen();
+            var screenPos = camera.PointToScreenPixels(corner) / size;
             if (screenPos.x < xLow)
                 xLow = Math.Clamp(screenPos.x, 0, 1);
             if (screenPos.x > xHigh)

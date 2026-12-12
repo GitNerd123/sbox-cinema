@@ -1,4 +1,4 @@
-﻿using Sandbox;
+using Sandbox;
 using Sandbox.UI;
 using System;
 
@@ -8,7 +8,7 @@ public partial class InteractPrompt : Panel
 {
     public static InteractPrompt Current;
 
-    public static Player Player => Game.LocalPawn as Player;
+    public static Player Player => Cinema.Player.Local;
 
     protected Panel UseBar { get; set; }
 
@@ -28,8 +28,8 @@ public partial class InteractPrompt : Panel
         UseBar.Style.Width = Length.Percent(LongUsePercentage * 100);
         if (Player is null) return;
 
-        var ent = Player.FindUsable(true);
-        if (!ent.IsValid())
+        var usable = Player.FindUsable(true);
+        if (usable is null)
         {
             HidePrompt();
             return;
@@ -39,7 +39,7 @@ public partial class InteractPrompt : Panel
         var verb = "Use";
         var percent = 0f;
 
-        if (ent is ICinemaUse cinemaUse)
+        var cinemaUse = usable;
         {
             if (!cinemaUse.IsUsable(Player))
             {

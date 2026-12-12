@@ -1,190 +1,117 @@
-﻿using Sandbox;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using Sandbox;
+using Sandbox.Citizen;
 
 namespace Cinema;
 
-partial class Player : AnimatedEntity, IEyes
+/// <summary>
+/// The player. Replaces the old <c>Player : AnimatedEntity</c>; the owning client drives movement
+/// and input, and <c>[Sync]</c> properties replicate state to everyone else.
+/// </summary>
+public sealed partial class Player : Component, IEyes
 {
+    public const string ModelPath = "models/citizen/citizen.vmdl";
 
-    [BindComponent]
-    public PlayerBodyController BodyController { get; }
+    /// <summary>The player owned by this client, or null before it has spawned.</summary>
+    public static Player Local => _local.IsValid() ? _local : null;
+    private static Player _local;
 
-    [BindComponent]
-    public Footstepper Footstepper { get; }
+    [Property]
+    public CharacterController Controller { get; set; }
 
-    public IEnumerable<PlayerController> PlayerControllers => Components.GetAll<PlayerController>();
+    [Property]
+    public SkinnedModelRenderer Body { get; set; }
 
-    public PlayerController ActiveController => PlayerControllers.FirstOrDefault((e) => e.Active);
+    [Property]
+    public CitizenAnimationHelper Animator { get; set; }
 
-    public static Model PlayerModel = Model.Load("models/citizen/citizen.vmdl");
+    [Property]
+    public CameraComponent Camera { get; set; }
 
-    [Net, Predicted]
+    [Sync]
     public bool ThirdPersonCamera { get; set; }
 
-
-    // How long this player has been on the server
-    [Net]
-    public TimeSince TimeSinceJoinedServer { get; set; }
-
-    public Player()
-    {
-        if (Game.IsServer)
-        {
-            SetupInventory();
-        }
-    }
-
-    public void MakePawnOf(IClient client) {
-        client.Pawn = this;
-        Inventory.AddConnection(client);
-    }
+    /// <summary>How long this player has been on the server.</summary>
+    public TimeSince TimeSinceJoinedServer { get; private set; }
 
     /// <summary>
-    /// Called when the entity is first created
+    /// Builds a player entirely from code so the game works without a prefab.
     /// </summary>
-    public override void Spawn()
+    public static GameObject Build(Transform transform, string name = "Player")
     {
-        Model = PlayerModel;
-        Predictable = true;
-        // Default properties
-        EnableDrawing = true;
-        EnableHideInFirstPerson = true;
-        EnableShadowInFirstPerson = true;
-        EnableLagCompensation = true;
-        EnableHitboxes = true;
+        var obj = new GameObject(true, name) { WorldTransform = transform };
+        obj.Tags.Add("player");
+
+        var controller = obj.Components.Create<CharacterController>();
+        controller.Radius = 16;
+        controller.Height = 72;
+
+        var body = obj.Components.Create<SkinnedModelRenderer>();
+        body.Model = Model.Load(ModelPath);
+
+        var animator = obj.Components.Create<CitizenAnimationHelper>();
+        animator.Target = body;
+
+        var camObj = new GameObject(true, "Camera") { Parent = obj };
+        var cam = camObj.Components.Create<CameraComponent>();
+        cam.ZNear = 0.5f;
+
+        var player = obj.Components.Create<Player>();
+        player.Controller = controller;
+        player.Body = body;
+        player.Animator = animator;
+        player.Camera = cam;
+        return obj;
+    }
+
+    protected override void OnStart()
+    {
         TimeSinceJoinedServer = 0;
 
-        SetJob(Jobs.JobDetails.DefaultJob);
-
-        Tags.Add("player");
-    }
-
-    public override void ClientSpawn() 
-    {
-        InitializeWorldPanels();
-    }
-
-    public void Respawn()
-    {
-        SetupPhysicsFromOrientedCapsule(
-            PhysicsMotionType.Keyframed,
-            new Capsule(Vector3.Zero, Vector3.Up * 75, 16)
-        );
-
-        var spawnpoints = Entity.All.OfType<SpawnPoint>();
-
-        // chose a random one
-        var randomSpawnPoint = spawnpoints.OrderBy(x => Guid.NewGuid()).FirstOrDefault();
-
-        // if it exists, place the pawn there
-        if (randomSpawnPoint != null)
+        if (IsProxy)
         {
-            var tx = randomSpawnPoint.Transform;
-            tx.Position = tx.Position + Vector3.Up * 50.0f; // raise it up
-            Transform = tx;
+            if (Camera.IsValid())
+                Camera.Enabled = false;
+            return;
         }
 
-        EnableAllCollisions = true;
-        EnableDrawing = true;
-        Children.OfType<ModelEntity>().ToList().ForEach(x => x.EnableDrawing = true);
-
-        Components.Create<Footstepper>();
-
-        SetupBodyController();
-        BodyController.Active = true;
-
-        LoadAvatarClothing();
-
-        ClientRespawn(To.Single(Client));
-    }
-
-    private void SetupBodyController()
-    {
-        Components.Create<PlayerBodyController>();
-        Components.RemoveAny<PlayerBodyControllerMechanic>();
-        Components.Create<WalkMechanic>();
-        Components.Create<SprintMechanic>();
-        Components.Create<SneakMechanic>();
-        Components.Create<CrouchMechanic>();
-        Components.Create<AirMoveMechanic>();
-        Components.Create<JumpMechanic>();
-        Components.Create<AntiStuckMechanic>();
-    }
-
-    [ConCmd.Admin("noclip")]
-    private static void ToggleNoclip()
-    {
-        var player = ConsoleSystem.Caller.Pawn as Player;
-        var noclip = player.Components.GetOrCreate<NoclipController>();
-        if (player.ActiveController is NoclipController && player.BodyController != null)
-        {
-            player.BodyController.Active = true;
-        }
-        else
-        {
-            noclip.Active = true;
-        }
-    }
-
-    [ClientRpc]
-    public void ClientRespawn() { }
-
-    /// <summary>
-    /// Called every tick, clientside and serverside.
-    /// </summary>
-    public override void Simulate(IClient cl)
-    {
-        if (Input.Pressed("view"))
-        {
-            ThirdPersonCamera = !ThirdPersonCamera;
-        }
-
-        if (Input.Pressed("swap_shoulder"))
-        {
-            ThirdPersonSwapShoulder();
-        }
-
-        TickPlayerUse();
-
-        ActiveController?.Simulate(cl);
-
-        if (ActiveController is PlayerBodyController bodyController)
-        {
-            GroundEntity = bodyController.GroundEntity;
-        }
-        else
-        {
-            GroundEntity = null;
-        }
-
-        SimulateActiveChild(cl);
-    }
-
-    /// <summary>
-    /// Called every frame on the client
-    /// </summary>
-    public override void FrameSimulate(IClient cl)
-    {
-        ActiveController?.FrameSimulate(cl);
-
-        SimulateUI();
-    }
-
-    public override void OnAnimEventFootstep(Vector3 position, int foot, float volume)
-    {
-        Footstepper.DoFootstep(position, foot, volume);
+        _local = this;
+        EyeAngles = WorldRotation.Angles();
+        if (Camera.IsValid())
+            Camera.Enabled = true;
     }
 
     protected override void OnDestroy()
     {
-        base.OnDestroy();
-
-        if (Game.IsServer)
-            return;
-
-        CleanupUI();
+        if (_local == this)
+            _local = null;
     }
 
+    protected override void OnUpdate()
+    {
+        UpdateAnimation();
+
+        if (IsProxy)
+            return;
+
+        UpdateInput();
+        UpdateEyes();
+        UpdateCamera();
+        TickUse();
+    }
+
+    protected override void OnFixedUpdate()
+    {
+        if (IsProxy)
+            return;
+
+        MoveTick();
+    }
+
+    [ConCmd("noclip")]
+    private static void ToggleNoclip()
+    {
+        // @TODO: restrict to admins once the new permission API is wired up.
+        if (Local is { } player)
+            player.Noclip = !player.Noclip;
+    }
 }

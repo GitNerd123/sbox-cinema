@@ -1,0 +1,144 @@
+{
+  "__guid": "25d7eca5-6763-4a3e-9013-201eda23b454",
+  "GameObjects": [
+    {
+      "__guid": "c4179a54-045d-4d50-9153-17d7c16fda25",
+      "Flags": 0,
+      "Name": "Sun",
+      "Position": "0,0,300",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "Components": [
+        {
+          "__type": "Sandbox.DirectionalLight",
+          "__guid": "b9e8bb6c-eb5b-453c-8421-3288357cd9ba",
+          "__enabled": true,
+          "Flags": 0,
+          "LightColor": "1,0.95,0.9,1",
+          "Shadows": true,
+          "SkyColor": "0.2,0.3,0.4,1"
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "d895dd92-6221-470d-9e02-524be00c471e",
+      "Flags": 0,
+      "Name": "Ground",
+      "Position": "0,0,-8",
+      "Rotation": "0,0,0,1",
+      "Scale": "40,40,0.32",
+      "Tags": "solid",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "Components": [
+        {
+          "__type": "Sandbox.ModelRenderer",
+          "__guid": "09126751-a707-4c3b-b89a-6d9a37e23773",
+          "__enabled": true,
+          "Flags": 0,
+          "Model": "models/dev/box.vmdl",
+          "Tint": "0.5,0.5,0.5,1"
+        },
+        {
+          "__type": "Sandbox.BoxCollider",
+          "__guid": "3cbef742-8b42-4195-8d71-d837cdcbdd46",
+          "__enabled": true,
+          "Flags": 0,
+          "Scale": "50,50,50",
+          "Static": true
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "2c10bf4d-235c-453f-9f49-9b5e3a465405",
+      "Flags": 0,
+      "Name": "Spawn Point",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "Components": [
+        {
+          "__type": "Sandbox.SpawnPoint",
+          "__guid": "60bad60c-90ad-4a79-b317-e8389fdd9820",
+          "__enabled": true,
+          "Flags": 0
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "9cce5c3e-0859-45d6-a6a1-250ceb613d80",
+      "Flags": 0,
+      "Name": "Game",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "Components": [
+        {
+          "__type": "Cinema.GameBootstrap",
+          "__guid": "6a1ee94f-8588-4e5f-a8de-67e0266dcb07",
+          "__enabled": true,
+          "Flags": 0,
+          "StartServer": true,
+          "StartingMoney": 500
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "8d2aa336-e7f7-4407-9bfa-08d97c7a55d6",
+      "Flags": 0,
+      "Name": "Hud",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "fb3ecf19-6477-4b87-bb89-2445d9386dac",
+          "__enabled": true,
+          "Flags": 0
+        },
+        {
+          "__type": "Cinema.UI.Hud",
+          "__guid": "b3830e2d-4575-4fb2-bd15-bbd464b9c364",
+          "__enabled": true,
+          "Flags": 0
+        }
+      ],
+      "Children": []
+    }
+  ],
+  "SceneProperties": {
+    "FixedUpdateFrequency": 50,
+    "Lerping": true,
+    "MaxFixedUpdates": 5,
+    "NetworkFrequency": 30,
+    "NetworkInterpolation": true,
+    "ThreadedAnimation": true,
+    "TimeScale": 1,
+    "UseFixedUpdate": true,
+    "NavMesh": {
+      "Enabled": false
+    }
+  },
+  "Title": "test",
+  "Description": "",
+  "ResourceVersion": 2,
+  "__references": [],
+  "__version": 2
+}

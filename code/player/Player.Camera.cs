@@ -1,14 +1,13 @@
-using System;
 using Sandbox;
-using Sandbox.Utility;
 
 namespace Cinema;
 
-public partial class Player
+public sealed partial class Player
 {
     // default
     public bool isRightShoulderView;
-    
+
+    private float _fov = -1f;
 
     public void ThirdPersonSwapShoulder()
     {
@@ -18,57 +17,53 @@ public partial class Player
         isRightShoulderView = !isRightShoulderView;
     }
 
-    public void SimulateCamera(IClient cl)
+    private void UpdateCamera()
     {
-        Camera.Rotation = EyeRotation;
-        
-        float FOV = Camera.FieldOfView;
-        float defaultFov = Screen.CreateVerticalFieldOfView(Game.Preferences.FieldOfView);
-        float targetFov = 30f;
+        if (!Camera.IsValid())
+            return;
 
-        FOV = Input.Down("Zoom") ? MathX.Lerp(FOV, targetFov, Time.Delta * 7) : defaultFov;
+        var defaultFov = Preferences.FieldOfView;
+        if (_fov < 0) _fov = defaultFov;
+        _fov = Input.Down("Zoom") ? MathX.Lerp(_fov, 30f, Time.Delta * 7f) : defaultFov;
+        Camera.FieldOfView = _fov;
 
-        Camera.FieldOfView = FOV;
+        var rot = EyeRotation;
 
         if (ThirdPersonCamera)
         {
-            Camera.FirstPersonViewer = null;
+            var center = WorldPosition + Vector3.Up * 80;
+            var scale = WorldScale.x;
+            var side = (isRightShoulderView ? 1 : -1) * 32 * scale;
+            var target = center + rot.Right * side + rot.Forward * -(130f * scale);
 
-            Vector3 targetPos;
-            var center = Position + Vector3.Up * 80;
-            var pos = center;
-            var rot = Rotation.FromAxis(Vector3.Up, 0) * Camera.Rotation;
-
-            float distance = 130.0f * Scale;
-            targetPos = pos + rot.Right * ((CollisionBounds.Mins.x + 32) * Scale);
-            targetPos = pos + rot.Right * ((isRightShoulderView ? 1 : -1) * 32 * Scale);
-
-            targetPos += rot.Forward * -distance;
-
-            var tr = Trace.Ray(pos, targetPos)
+            var tr = Scene.Trace.Ray(center, target)
                 .WithAnyTags("solid")
-                .Ignore(this)
+                .IgnoreGameObjectHierarchy(GameObject)
                 .Radius(8)
                 .Run();
 
-            Camera.Position = tr.EndPosition;
+            Camera.WorldPosition = tr.EndPosition;
+            Camera.WorldRotation = rot;
+            Camera.ZNear = 1f;
+            SetBodyVisible(true);
         }
         else
         {
-            Camera.Position = EyePosition;
+            Camera.WorldPosition = EyePosition;
+            Camera.WorldRotation = rot;
             Camera.ZNear = 0.5f;
-
-            // Set the first person viewer to this, so it won't render our model
-            Camera.FirstPersonViewer = this;
-            Camera.Main.SetViewModelCamera(Camera.FieldOfView);
-
-            if (ActiveChild is Carriable carriable)
-            {
-                carriable.UpdateViewmodelCamera();
-                carriable.UpdateCamera();
-            }
+            // Keep the shadow but don't render our own body in first person.
+            SetBodyVisible(false);
         }
+    }
 
+    private void SetBodyVisible(bool visible)
+    {
+        if (!Body.IsValid())
+            return;
 
+        Body.RenderType = visible
+            ? ModelRenderer.ShadowRenderType.On
+            : ModelRenderer.ShadowRenderType.ShadowsOnly;
     }
 }

@@ -1,4 +1,4 @@
-﻿@using System;
+@using System;
 @using Sandbox;
 @using Sandbox.UI;
 
@@ -58,8 +58,7 @@
 
 
 @code {
-    public Player Player => Game.LocalPawn as Player;
-    public string PlayerMoney => $"{Player.Money:F0}";
+    public string PlayerMoney => $"{Player.Local?.Money ?? 0:F0}";
 
     protected override int BuildHash()
     {

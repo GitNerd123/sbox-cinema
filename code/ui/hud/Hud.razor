@@ -1,22 +1,18 @@
-@inherits RootPanel
 @using Sandbox;
 @using Sandbox.UI;
 @namespace Cinema.UI
+@inherits PanelComponent
 
-@attribute [StyleSheet("/ui/hud/Hud.scss")]
+@* Needs a ScreenPanel on the same GameObject. *@
 <root>
     <Crosshair/>
-    <Chat/>
     <PlayerCard />
     <InteractPrompt />
     <InteractBorder />
-    <StoreInterface />
-    <div class="center">
-        <ItemMenu />
-    </div>
-    <VoiceSpeaker/>
-    <MovieQueue />
-    <JobMenu />
-    <PoopGame />
-    <Scoreboard />
+    @* @TODO(port): Chat, StoreInterface, ItemMenu, VoiceSpeaker, MovieQueue, JobMenu, PoopGame and Scoreboard
+       return here as their modules leave _pending/. *@
 </root>
+
+@code {
+    protected override int BuildHash() => 0;
+}

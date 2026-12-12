@@ -1,4 +1,4 @@
-﻿@using System;
+@using System;
 @using Sandbox;
 @using Sandbox.UI;
 @using Cinema;
@@ -13,7 +13,7 @@
 @code {
     public string GetClass() => HoveredInteractable != null ? "visible" : "";
     public string GetFadeOutTime() => FadeOutTime.ToString();
-    public Entity HoveredInteractable
+    public GameObject HoveredInteractable
     {
         get => _HoveredInteractable;
         set
@@ -25,11 +25,11 @@
             _HoveredInteractable = value;
             if (value != null)
             {
-                HoveredBounds = value.WorldSpaceBounds;
+                HoveredBounds = value.GetBounds();
             }
         }
     }
-    private Entity _HoveredInteractable;
+    private GameObject _HoveredInteractable;
 
     private BBox HoveredBounds;
     private float FadeOutTime = 0.5f;
@@ -38,9 +38,7 @@
 
     public override void Tick()
     {
-        HoveredInteractable = (Game.LocalPawn is Cinema.Player ply)
-            ? ply.FindUsable(true) 
-            : null;
+        HoveredInteractable = (Cinema.Player.Local?.FindUsable(true) as Component)?.GameObject;
 
         // We don't stop tracking the interactable until the fade out is finished.
         // This prevents the border from jumping around when the interactable is removed.
@@ -48,7 +46,7 @@
             return;
 
         // Use fraction of screen size so that it works better with different resolution.
-        ScreenBounds = HoveredBounds.ToFractionalScreenBounds();
+        ScreenBounds = HoveredBounds.ToFractionalScreenBounds(Game.ActiveScene.Camera);
         Style.Top = Length.Fraction(ScreenBounds.Top);
         Style.Left = Length.Fraction(ScreenBounds.Left);
         Style.Width = Length.Fraction(ScreenBounds.Width);
