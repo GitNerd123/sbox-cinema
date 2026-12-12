@@ -70,7 +70,8 @@ public sealed class MediaController : Component
 		}
 
 		var duration = _playing.Duration > 0 ? _playing.Duration : 600f;
-		if ( _sinceStarted > duration + 1f )
+		// Advance right at the known end so no end screen / suggestions show.
+		if ( _sinceStarted > duration + 0.5f )
 		{
 			StartNext();
 			return;

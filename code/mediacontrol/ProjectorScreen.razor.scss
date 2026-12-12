@@ -11,6 +11,8 @@ ProjectorScreen {
     }
 
     .idle {
+        width: 100%;
+        text-align: center;
         flex-direction: column;
         align-items: center;
         color: #e8d9a8;

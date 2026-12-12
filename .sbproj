@@ -30,7 +30,7 @@
     "LeaderboardType": "None",
     "ProjectTemplate": null,
     "CsProjName": "",
-    "StartupScene": "scenes/test.scene",
+    "StartupScene": "scenes/cinema.scene",
     "HttpAllowList": [
       "https://cinema-api.fly.dev/"
     ],

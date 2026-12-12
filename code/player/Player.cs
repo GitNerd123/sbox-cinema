@@ -122,6 +122,10 @@ public sealed partial class Player : Component, IEyes
         if (Seat.IsValid() && Seat.OccupantId == id)
             return;
 
+        // Stood up (or the seat was freed): put the owner in front of the chair.
+        if (Seat.IsValid() && !IsProxy)
+            WorldPosition = Seat.EjectPosition;
+
         Seat = null;
         if (id == System.Guid.Empty)
             return;

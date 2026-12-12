@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Sandbox;
@@ -35,16 +37,7 @@ public class Media
     [JsonIgnore]
     public string DurationFormatted => Duration <= 0 ? "--:--" : TimeSpan.FromSeconds(Duration).ToString(Duration >= 3600 ? @"h\:mm\:ss" : @"m\:ss");
 
-    public static readonly string ApiUrl = "https://cinema-api.fly.dev";
     public const float DefaultDuration = 300;
-
-    private class ParseApiResponse
-    {
-        [JsonPropertyName("durationInSeconds")] public int DurationInSeconds { get; set; }
-        [JsonPropertyName("title")] public string Title { get; set; }
-        [JsonPropertyName("thumbnail")] public string Thumbnail { get; set; }
-        [JsonPropertyName("canEmbed")] public bool CanEmbed { get; set; }
-    }
 
     private class OEmbedResponse
     {
@@ -129,11 +122,14 @@ public class Media
             }
             catch (Exception e) { Log.Warning($"oEmbed lookup failed: {e.Message}"); }
 
+            // The real length comes from the watch page (no API key needed). A bad lookup keeps the default.
             try
             {
-                var p = await Http.RequestJsonAsync<ParseApiResponse>($"{ApiUrl}/api/parse2?type=yt&id={yt}", "GET");
-                if (p != null && p.DurationInSeconds > 0) media.Duration = p.DurationInSeconds;
-                if (!string.IsNullOrWhiteSpace(p?.Title)) media.Title = p.Title;
+                var headers = new Dictionary<string, string>();
+                if (Http.IsHeaderAllowed("Cookie")) headers["Cookie"] = "SOCS=CAI; CONSENT=YES+1";
+                var page = await Http.RequestStringAsync($"https://www.youtube.com/watch?v={yt}", "GET", null, headers);
+                var m = Regex.Match(page, @"""lengthSeconds"":""(\d+)""");
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var secs) && secs > 0) media.Duration = secs;
             }
             catch (Exception e) { Log.Warning($"Duration lookup failed (using {DefaultDuration}s, vote-skip to move on): {e.Message}"); }
 

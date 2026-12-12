@@ -1,4 +1,5 @@
 @using System;
+@using System.Threading.Tasks;
 @using Sandbox;
 @using Sandbox.UI;
 @namespace Cinema
@@ -8,11 +9,11 @@
 <root>
     @if (ShowYouTube)
     {
-        <WebPanel @ref=Web class="video" />
+        <WebPanel @ref=Web class="video" style="width: 100%; height: 100%;" />
     }
     else if (ShowVideo)
     {
-        <Image @ref=VideoImage class="video" />
+        <div @ref=VideoImage class="video" />
     }
     else
     {
@@ -25,14 +26,32 @@
 
 @code {
     /// <summary>Beyond this distance (units) a client does not decode/play the video.</summary>
-    [Property] public float ActiveRange { get; set; } = 1800f;
-    [Property] public float AudioDistance { get; set; } = 1400f;
+    [Property] public float ActiveRange { get; set; } = 2600f;
+    [Property] public float AudioDistance { get; set; } = 2000f;
+    /// <summary>
+    /// Page loaded in the web panel for YouTube media. The /embed player (also youtube-nocookie) refuses to
+    /// play without a referrer (error 153), the web panel only allows listed domains so we cannot host a wrapper
+    /// page, and the old cinema-api host is gone. So the normal watch page is used: the cookie consent dialog
+    /// is dismissed once per session and the player is put in fullscreen with the "f" key.
+    /// </summary>
+    [Property] public string YouTubeUrl { get; set; } = "https://www.youtube.com/watch?v={id}&t={start}s";
     [Property] public float Volume { get; set; } = 1f;
 
     public MediaController Controller => Components.Get<MediaController>();
 
     WebPanel Web { get; set; }
-    Image VideoImage { get; set; }
+    Panel VideoImage { get; set; }
+
+    /// <summary>Live picture of what is on screen (the video texture, or a copy of the web page), for projector light.</summary>
+    public Texture FrameTexture { get; private set; }
+    /// <summary>Smoothed average colour of the picture, sampled a few times a second.</summary>
+    public Color AverageColor { get; private set; } = Color.Black;
+    public bool HasPicture => _wasActive && Controller?.Playing != null && FrameTexture.IsValid();
+
+    private Texture _webTexture;
+    private WebSurface _hookedSurface;
+    private float _nextSample;
+    private Color _targetColor = Color.Black;
 
     private VideoPlayer _video;
     private int _nonce = -1;
@@ -55,6 +74,7 @@
         // Own sizing: 16:9 screen texture.
         Panel.Style.Width = Length.Percent(100);
         Panel.Style.Height = Length.Percent(100);
+        Panel.Style.BackgroundColor = Color.Black;
     }
 
     protected override void OnUpdate()
@@ -82,6 +102,9 @@
             _pendingUrl = null;
         }
 
+        HookWebSurface();
+        AverageColor = Color.Lerp(AverageColor, _wasActive && c.Playing != null ? _targetColor : Color.Black, Time.Delta * 4f);
+
         if (!_wasActive) return;
 
         if (_video != null)
@@ -92,7 +115,18 @@
             _video.Audio.Volume = Volume;
 
             if (VideoImage != null && _video.Texture.IsValid())
-                VideoImage.Texture = _video.Texture;
+            {
+                FrameTexture = _video.Texture;
+                VideoImage.Style.BackgroundImage = _video.Texture;
+                VideoImage.Style.BackgroundSizeX = Length.Percent(100);
+                VideoImage.Style.BackgroundSizeY = Length.Percent(100);
+                // Image keeps its native size unless told otherwise: stretch it over the whole panel.
+                VideoImage.Style.Position = PositionMode.Absolute;
+                VideoImage.Style.Left = 0;
+                VideoImage.Style.Top = 0;
+                VideoImage.Style.Width = Length.Percent(100);
+                VideoImage.Style.Height = Length.Percent(100);
+            }
 
             if (_directLoaded)
             {
@@ -109,7 +143,8 @@
         if (_isYouTube)
         {
             // Web panel is created by the next render; the url is applied in OnAfterRender.
-            _pendingUrl = $"https://www.youtube.com/embed/{media.Source}?autoplay=1&controls=0&rel=0&modestbranding=1&start={(int)position}";
+            _pendingUrl = YouTubeUrl.Replace("{id}", media.Source).Replace("{start}", ((int)position).ToString());
+            _ = PrepareYouTube(_nonce);
             return;
         }
 
@@ -122,15 +157,92 @@
             Controller?.ReportDuration(nonce, _video.Duration);
             if (position > 1f && position < _video.Duration) _video.Seek(position);
         };
+        _video.OnTextureData = (span, size) => SampleColor(span, size, false);
         _video.OnFinished = () => { };
         _video.Repeat = false;
         _video.Play(media.Source);
     }
 
     private string _pendingUrl;
+    private static bool _consentHandled;
+
+    /// <summary>
+    /// Drives the YouTube watch page like a user would: reject the cookie dialog (first load only, the choice is
+    /// remembered by the browser) and press "f" so the player fills the screen.
+    /// </summary>
+    private async Task PrepareYouTube(int nonce)
+    {
+        await Task.Delay(4000);
+        if (nonce != _nonce || Web?.Surface == null) return;
+        var surface = Web.Surface;
+
+        if (!_consentHandled)
+        {
+            _consentHandled = true;
+            // The dialog is taller than the viewport: scroll it, then press "Reject all".
+            surface.TellMouseMove(new Vector2(960, 540));
+            for (var i = 0; i < 12; i++) surface.TellMouseWheel(-120);
+            await Task.Delay(800);
+            if (nonce != _nonce || Web?.Surface == null) return;
+            surface.TellMouseMove(new Vector2(970, 870));
+            surface.TellMouseButton(MouseButtons.Left, true);
+            surface.TellMouseButton(MouseButtons.Left, false);
+            await Task.Delay(2500);
+            if (nonce != _nonce || Web?.Surface == null) return;
+        }
+
+        surface.HasKeyFocus = true;
+        surface.TellKey(70, KeyboardModifiers.None, true);
+        surface.TellChar('f', KeyboardModifiers.None);
+        surface.TellKey(70, KeyboardModifiers.None, false);
+    }
+
+    /// <summary>Copies web page frames into <see cref="FrameTexture"/> and samples their colour.</summary>
+    private void HookWebSurface()
+    {
+        var surface = Web?.Surface;
+        if (surface == null || surface == _hookedSurface) return;
+
+        _hookedSurface = surface;
+        var previous = surface.OnTexture;
+        surface.OnTexture = (span, size) =>
+        {
+            previous?.Invoke(span, size);
+            if (_webTexture == null || _webTexture.Size != size)
+            {
+                _webTexture?.Dispose();
+                _webTexture = Texture.Create((int)size.x, (int)size.y, ImageFormat.BGRA8888).WithName("cinema-screen").WithDynamicUsage().Finish();
+            }
+            _webTexture.Update(span, 0, 0, (int)size.x, (int)size.y);
+            FrameTexture = _webTexture;
+            SampleColor(span, size, true);
+        };
+    }
+
+    private void SampleColor(ReadOnlySpan<byte> span, Vector2 size, bool bgra)
+    {
+        if (Time.Now < _nextSample || span.Length < 16) return;
+        _nextSample = Time.Now + 0.15f;
+
+        var pixels = span.Length / 4;
+        var step = Math.Max(1, pixels / 400);
+        float r = 0, g = 0, b = 0;
+        var n = 0;
+        for (var i = 0; i < pixels; i += step)
+        {
+            var o = i * 4;
+            if (bgra) { b += span[o]; g += span[o + 1]; r += span[o + 2]; }
+            else { r += span[o]; g += span[o + 1]; b += span[o + 2]; }
+            n++;
+        }
+        if (n == 0) return;
+        _targetColor = new Color(r / n / 255f, g / n / 255f, b / n / 255f);
+    }
 
     private void Stop()
     {
+        FrameTexture = null;
+        _hookedSurface = null;
         _video?.Stop();
         _video?.Dispose();
         _video = null;
