@@ -1,65 +1,128 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Sandbox;
 
 namespace Cinema;
 
 /// <summary>
-/// The projector look: room lights fade down while something plays and the screen throws its own light into the
-/// room, tinted by the picture (a spot light with the live picture as cookie plus a few soft colour lights).
-/// Visual only, runs on every client. Put it next to <see cref="ProjectorScreen"/>; the room lights are the
-/// lights tagged <c>room_light</c>.
+/// Dark-theater lighting: the room lights fade out while something plays, a projector at the back throws the live
+/// picture through the haze as a visible beam, and the screen lights the room. A cinema screen is matte, so it never
+/// throws its picture back at the walls: it glows like a big soft panel. That is done with a grid of wide lights on the
+/// screen, each with the colour of its part of the picture. Visual only, runs on every client. Put it next to
+/// <see cref="ProjectorScreen"/>; the room lights are the lights tagged <c>room_light</c>.
 /// </summary>
 public sealed class TheaterLighting : Component
 {
 	public const string RoomLightTag = "room_light";
 
 	/// <summary>Brightness of room lights while a video plays (1 = unchanged).</summary>
-	[Property, Range( 0, 1 )] public float PlayingRoomLight { get; set; } = 0.03f;
+	[Property, Range( 0, 1 )] public float PlayingRoomLight { get; set; } = 0.0f;
 	[Property] public float FadeSpeed { get; set; } = 1.2f;
-	/// <summary>Strength of the colour spill. Kept modest so bright scenes do not blow out the room.</summary>
-	[Property] public float SpillIntensity { get; set; } = 9f;
-	[Property] public float SpillRadius { get; set; } = 1500f;
+
+	/// <summary>Optional booth object at the back of the room. If empty it is placed <see cref="ProjectorDistance"/> in front of the screen.</summary>
+	[Property] public GameObject Booth { get; set; }
+	/// <summary>Distance from the screen to the booth (units), used when no <see cref="Booth"/> is set.</summary>
+	[Property] public float ProjectorDistance { get; set; } = 1370f;
+	/// <summary>Height of the booth above the screen centre.</summary>
+	[Property] public float ProjectorHeight { get; set; } = 220f;
+	/// <summary>Screen width in world units (16:9).</summary>
+	[Property] public float ScreenWidth { get; set; } = 800f;
+	[Property] public float BeamIntensity { get; set; } = 10f;
+	/// <summary>How strongly the beam shows in the haze.</summary>
+	[Property] public float BeamFog { get; set; } = 4f;
+
+	/// <summary>Size of the light haze volume that makes the beam visible (0 = no haze).</summary>
+	[Property] public Vector3 HazeSize { get; set; } = new Vector3( 1380, 1180, 500 );
+	[Property] public float HazeStrength { get; set; } = 0.35f;
+
+	/// <summary>How brightly the screen lights the room.</summary>
+	[Property] public float GlowIntensity { get; set; } = 90f;
+	[Property] public float GlowRadius { get; set; } = 2000f;
+	/// <summary>Soft seat and player shadows from the screen. One shadow map per glow light.</summary>
+	[Property] public bool GlowShadows { get; set; } = true;
 
 	private ProjectorScreen _screen;
 	private MediaController _controller;
 	private readonly Dictionary<Light, float> _baseIntensity = new();
-	private readonly List<PointLight> _spill = new();
-	private SpotLight _projector;
+	private readonly SpotLight[] _glow = new SpotLight[ProjectorScreen.GlowColumns * ProjectorScreen.GlowRows];
+	private SpotLight _beam;
 	private float _dim = 1f;
+	private float _level;
 
 	protected override void OnStart()
 	{
 		_screen = Components.Get<ProjectorScreen>();
 		_controller = Components.Get<MediaController>();
 
-		// The screen faces into the room along its forward axis.
-		_projector = CreateLight<SpotLight>( "Screen Projector Light", new Vector3( 30, 0, 0 ) );
-		_projector.ConeOuter = 75;
-		_projector.ConeInner = 55;
-		_projector.Radius = SpillRadius * 1.5f;
-		_projector.Shadows = false;
-		_projector.Enabled = false;
+		var boothPos = Booth.IsValid() ? Booth.WorldPosition : WorldPosition + WorldRotation.Forward * ProjectorDistance + Vector3.Up * ProjectorHeight;
+		var toScreen = WorldPosition - boothPos;
 
-		foreach ( var offset in new[] { new Vector3( 120, 0, 0 ), new Vector3( 90, -380, 0 ), new Vector3( 90, 380, 0 ) } )
+		// The picture fills only part of the cookie, so the cone is wider than the screen by the same amount.
+		_beam = CreateSpot( "Projector Beam", boothPos, Rotation.LookAt( toScreen.Normal ) );
+		_beam.ConeOuter = MathF.Atan( ScreenWidth * 0.5f / ProjectorScreen.BeamFill / toScreen.Length ).RadianToDegree();
+		_beam.ConeInner = _beam.ConeOuter * 0.95f;
+		_beam.Radius = toScreen.Length * 1.3f;
+		_beam.Attenuation = 0.05f;
+		_beam.Shadows = true;
+		_beam.FogStrength = BeamFog;
+
+		for ( var row = 0; row < ProjectorScreen.GlowRows; row++ )
+		for ( var column = 0; column < ProjectorScreen.GlowColumns; column++ )
 		{
-			var l = CreateLight<PointLight>( "Screen Spill", offset );
-			l.Radius = SpillRadius;
-			l.Shadows = false;
-			l.Attenuation = 1.2f;
-			l.Enabled = false;
-			_spill.Add( l );
+			// The screen faces the audience, so the left of the picture is on the screen's own right.
+			var right = (0.5f - (column + 0.5f) / ProjectorScreen.GlowColumns) * ScreenWidth;
+			var up = (0.5f - (row + 0.5f) / ProjectorScreen.GlowRows) * ScreenWidth * 9f / 16f;
+			var pos = WorldPosition + WorldRotation.Forward * 8f + WorldRotation.Left * -right + WorldRotation.Up * up;
+
+			// An inner cone of 0 fades with the cosine of the angle, how a matte surface gives off light.
+			// Not the full 90 degrees: a shadow map can't cover that and leaves stripes on the walls.
+			var light = CreateSpot( "Screen Glow", pos, WorldRotation );
+			light.ConeInner = 0;
+			light.ConeOuter = 82;
+			light.Radius = GlowRadius;
+			light.Attenuation = 1f;
+			light.Shadows = GlowShadows;
+			light.ShadowHardness = 0;
+			light.ShadowBias = 0.5f;
+			// Barely any, or the haze in front of the screen washes out the picture.
+			light.FogStrength = 0.1f;
+			// No highlights: they would show up as a row of dots instead of one screen.
+			light.Contribution = Light.LightContribution.Diffuse | Light.LightContribution.Transmissive;
+			_glow[row * ProjectorScreen.GlowColumns + column] = light;
+		}
+
+		// Haze: a faint volumetric fog box over the room, only lights with fog enabled show it.
+		if ( HazeSize.x > 0 && !Scene.GetAllComponents<VolumetricFogVolume>().Any() )
+		{
+			if ( !Scene.GetAllComponents<VolumetricFogController>().Any() )
+				CreateChild( "Volumetric Fog", Vector3.Zero, Rotation.Identity ).Components.Create<VolumetricFogController>();
+
+			var mid = (boothPos + WorldPosition) * 0.5f;
+			var haze = CreateChild( "Theater Haze", mid.WithZ( HazeSize.z * 0.5f ), Rotation.Identity ).Components.Create<VolumetricFogVolume>();
+			haze.Bounds = BBox.FromPositionAndSize( Vector3.Zero, HazeSize );
+			haze.Strength = HazeStrength;
+			// Nearly even through the room, fading only at its edges.
+			haze.FalloffExponent = 0.2f;
 		}
 	}
 
-	private T CreateLight<T>( string name, Vector3 localPos ) where T : Light, new()
+	/// <summary>Placed in world units: the screen object is scaled up, local offsets would be too.</summary>
+	private GameObject CreateChild( string name, Vector3 position, Rotation rotation )
 	{
-		var go = new GameObject( true, name ) { Parent = GameObject, LocalPosition = localPos, LocalRotation = Rotation.Identity };
-		return go.Components.Create<T>();
+		return new GameObject( true, name ) { Parent = GameObject, WorldPosition = position, WorldRotation = rotation, WorldScale = Vector3.One };
+	}
+
+	private SpotLight CreateSpot( string name, Vector3 position, Rotation rotation )
+	{
+		var light = CreateChild( name, position, rotation ).Components.Create<SpotLight>( false );
+		light.FogMode = Light.FogInfluence.Enabled;
+		return light;
 	}
 
 	protected override void OnUpdate()
 	{
-		if ( !_controller.IsValid() || !_screen.IsValid() || _projector == null )
+		if ( !_controller.IsValid() || !_screen.IsValid() || _beam == null )
 			return;
 
 		var playing = _controller.Playing != null && _screen.HasPicture;
@@ -80,23 +143,20 @@ public sealed class TheaterLighting : Component
 				light.Intensity = baseIntensity * _dim;
 		}
 
-		var color = _screen.AverageColor;
-		var luma = color.r * 0.3f + color.g * 0.59f + color.b * 0.11f;
+		// Fade in with the picture, and go dark quickly when the video stops.
+		_level = _level.LerpTo( playing ? 1f : 0f, Time.Delta * (playing ? 3f : 10f) );
+		var on = _level > 0.01f && _screen.BeamTexture.IsValid();
 
-		// Do not blow out: bright frames are scaled down, dark ones are lifted a little.
-		var gain = SpillIntensity / MathX.Clamp( luma * 2f, 0.5f, 1.5f );
-		var tint = new Color( color.r, color.g, color.b, 1f );
+		_beam.Enabled = on;
+		_beam.Cookie = _screen.BeamTexture;
+		_beam.LightColor = Color.White;
+		_beam.Intensity = BeamIntensity * _level;
 
-		_projector.Enabled = playing;
-		_projector.Cookie = _screen.FrameTexture;
-		_projector.LightColor = Color.White;
-		_projector.Intensity = SpillIntensity * 1.5f;
-
-		foreach ( var l in _spill )
+		for ( var i = 0; i < _glow.Length; i++ )
 		{
-			l.Enabled = playing;
-			l.LightColor = tint;
-			l.Intensity = gain * 0.8f;
+			_glow[i].Enabled = on;
+			_glow[i].LightColor = _screen.GlowColor( i % ProjectorScreen.GlowColumns, i / ProjectorScreen.GlowColumns );
+			_glow[i].Intensity = GlowIntensity / _glow.Length * _level;
 		}
 	}
 }

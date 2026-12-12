@@ -1,4 +1,5 @@
 @using System;
+@using System.Linq;
 @using System.Threading.Tasks;
 @using Sandbox;
 @using Sandbox.UI;
@@ -44,14 +45,38 @@
 
     /// <summary>Live picture of what is on screen (the video texture, or a copy of the web page), for projector light.</summary>
     public Texture FrameTexture { get; private set; }
-    /// <summary>Smoothed average colour of the picture, sampled a few times a second.</summary>
-    public Color AverageColor { get; private set; } = Color.Black;
     public bool HasPicture => _wasActive && Controller?.Playing != null && FrameTexture.IsValid();
 
+    /// <summary>
+    /// Cookie for the projector beam: the live picture, centred in a black square. A spot light cuts its cookie to a
+    /// circle, so the picture only spans <see cref="BeamFill"/> of the width and its corners stay inside the cone.
+    /// </summary>
+    public Texture BeamTexture => _beam;
+    public const int BeamSize = 128;
+    public const float BeamFill = 0.8f;
+    private const int BeamWidth = (int)(BeamSize * BeamFill);
+    private const int BeamHeight = BeamWidth * 9 / 16;
+
+    /// <summary>The screen split in a few areas; each one's average colour (linear light) drives one glow light.</summary>
+    public const int GlowColumns = 4;
+    public const int GlowRows = 2;
+    /// <summary>Column 0 is the left of the picture as the audience sees it, row 0 the top.</summary>
+    public Color GlowColor(int column, int row) => _glow[row * GlowColumns + column];
+
+    private Texture _beam;
+    private readonly byte[] _beamPixels = new byte[BeamSize * BeamSize * 4];
+    private readonly Vector3[] _small = new Vector3[BeamWidth * BeamHeight];
+    private readonly Vector3[] _blurred = new Vector3[BeamWidth * BeamHeight];
+    /// <summary>Soft edge of the beam, in cookie texels.</summary>
+    private const float BeamFeather = 8f;
+    private const int BlurRadius = 4;
+    private static readonly float[] BlurWeights = { 0.0276f, 0.0663f, 0.1238f, 0.1802f, 0.2042f, 0.1802f, 0.1238f, 0.0663f, 0.0276f };
+    private readonly Color[] _glow = new Color[GlowColumns * GlowRows];
+    private readonly Color[] _glowTarget = new Color[GlowColumns * GlowRows];
+    private static readonly float[] ToLinear = Enumerable.Range(0, 256).Select(i => MathF.Pow(i / 255f, 2.2f)).ToArray();
     private Texture _webTexture;
     private WebSurface _hookedSurface;
     private float _nextSample;
-    private Color _targetColor = Color.Black;
 
     private VideoPlayer _video;
     private int _nonce = -1;
@@ -110,7 +135,7 @@
         }
 
         HookWebSurface();
-        AverageColor = Color.Lerp(AverageColor, _wasActive && c.Playing != null ? _targetColor : Color.Black, Time.Delta * 4f);
+        UpdateGlow();
 
         if (!_wasActive) return;
 
@@ -165,7 +190,7 @@
             Controller?.ReportDuration(nonce, _video.Duration);
             if (position > 1f && position < _video.Duration) _video.Seek(position);
         };
-        _video.OnTextureData = (span, size) => SampleColor(span, size, false);
+        _video.OnTextureData = (span, size) => SamplePicture(span, size, false);
         _video.OnFinished = () => { };
         _video.Repeat = false;
         _video.Play(media.Source);
@@ -260,10 +285,14 @@
         if (surface == null || surface == _hookedSurface) return;
 
         _hookedSurface = surface;
+        // A new page has no picture yet: don't keep projecting the last frame of the old one.
+        FrameTexture = null;
         var previous = surface.OnTexture;
         surface.OnTexture = (span, size) =>
         {
             previous?.Invoke(span, size);
+            // A page can still paint after it was replaced or the screen is gone.
+            if (!this.IsValid() || surface != _hookedSurface) return;
             if (_webTexture == null || _webTexture.Size != size)
             {
                 _webTexture?.Dispose();
@@ -271,34 +300,100 @@
             }
             _webTexture.Update(span, 0, 0, (int)size.x, (int)size.y);
             FrameTexture = _webTexture;
-            SampleColor(span, size, true);
+            SamplePicture(span, size, true);
         };
     }
 
-    private void SampleColor(ReadOnlySpan<byte> span, Vector2 size, bool bgra)
+    /// <summary>Shrinks the picture into the beam cookie and averages it per glow area, at most 30 times a second.</summary>
+    private void SamplePicture(ReadOnlySpan<byte> span, Vector2 size, bool bgra)
     {
-        if (Time.Now < _nextSample || span.Length < 16) return;
-        _nextSample = Time.Now + 0.15f;
+        var w = (int)size.x;
+        var h = (int)size.y;
+        if (Time.Now < _nextSample || w < BeamWidth || h < BeamHeight || span.Length < w * h * 4) return;
+        _nextSample = Time.Now + 1f / 30f;
 
-        var pixels = span.Length / 4;
-        var step = Math.Max(1, pixels / 400);
-        float r = 0, g = 0, b = 0;
-        var n = 0;
-        for (var i = 0; i < pixels; i += step)
+        // Enough taps spread over each sample, or fine detail makes the beam speckle and crawl.
+        const int taps = 4;
+        int red = bgra ? 2 : 0, blue = bgra ? 0 : 2;
+
+        Array.Clear(_glowTarget);
+        for (var y = 0; y < BeamHeight; y++)
+        for (var x = 0; x < BeamWidth; x++)
         {
-            var o = i * 4;
-            if (bgra) { b += span[o]; g += span[o + 1]; r += span[o + 2]; }
-            else { r += span[o]; g += span[o + 1]; b += span[o + 2]; }
-            n++;
+            float r = 0, g = 0, b = 0;
+            for (var ty = 0; ty < taps; ty++)
+            {
+                var row = (y * taps + ty) * h / (BeamHeight * taps) * w;
+                for (var tx = 0; tx < taps; tx++)
+                {
+                    var i = (row + (x * taps + tx) * w / (BeamWidth * taps)) * 4;
+                    r += ToLinear[span[i + red]]; g += ToLinear[span[i + 1]]; b += ToLinear[span[i + blue]];
+                }
+            }
+            var light = new Vector3(r, g, b) / (taps * taps);
+            _small[y * BeamWidth + x] = light;
+            _glowTarget[y * GlowRows / BeamHeight * GlowColumns + x * GlowColumns / BeamWidth] += new Color(light.x, light.y, light.z);
         }
-        if (n == 0) return;
-        _targetColor = new Color(r / n / 255f, g / n / 255f, b / n / 255f);
+
+        var perArea = BeamWidth * BeamHeight / (float)_glowTarget.Length;
+        for (var i = 0; i < _glowTarget.Length; i++) _glowTarget[i] = (_glowTarget[i] * (1f / perArea)).WithAlpha(1f);
+
+        // Two passes of a small blur, so no shaft is finer than the fog grid it is drawn in.
+        Blur(_small, _blurred, 1, BeamWidth, BeamWidth, BeamHeight);
+        Blur(_blurred, _small, BeamWidth, BeamHeight, 1, BeamWidth);
+
+        const int left = (BeamSize - BeamWidth) / 2;
+        const int top = (BeamSize - BeamHeight) / 2;
+        for (var y = 0; y < BeamHeight; y++)
+        for (var x = 0; x < BeamWidth; x++)
+        {
+            // Fade out at the picture's edges, a hard edge shows as steps in the fog.
+            var fade = EdgeFade(x, BeamWidth) * EdgeFade(y, BeamHeight);
+            var light = _small[y * BeamWidth + x] * fade;
+            // Light cookies are projected mirrored, so write the picture right to left.
+            var o = ((top + y) * BeamSize + left + BeamWidth - 1 - x) * 4;
+            _beamPixels[o] = ToGamma(light.x);
+            _beamPixels[o + 1] = ToGamma(light.y);
+            _beamPixels[o + 2] = ToGamma(light.z);
+            _beamPixels[o + 3] = 255;
+        }
+
+        _beam ??= Texture.Create(BeamSize, BeamSize, ImageFormat.RGBA8888).WithName("cinema-beam").WithDynamicUsage().Finish();
+        _beam.Update(_beamPixels, 0, 0, BeamSize, BeamSize);
+    }
+
+    private static byte ToGamma(float linear) => (byte)(MathF.Pow(MathX.Clamp(linear, 0f, 1f), 1f / 2.2f) * 255f + 0.5f);
+
+    private static float EdgeFade(int i, int count)
+    {
+        var t = MathX.Clamp(Math.Min(i + 0.5f, count - i - 0.5f) / BeamFeather, 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    /// <summary>Gaussian blur along one axis: lines of <paramref name="count"/> texels, <paramref name="step"/> apart.</summary>
+    private static void Blur(Vector3[] from, Vector3[] to, int step, int count, int lineStep, int lines)
+    {
+        for (var line = 0; line < lines; line++)
+        for (var i = 0; i < count; i++)
+        {
+            var sum = Vector3.Zero;
+            for (var k = -BlurRadius; k <= BlurRadius; k++)
+                sum += from[line * lineStep + Math.Clamp(i + k, 0, count - 1) * step] * BlurWeights[k + BlurRadius];
+            to[line * lineStep + i * step] = sum;
+        }
+    }
+
+    /// <summary>Quick enough that a cut in the film is a cut in the room, slow enough to hide the sampling steps.</summary>
+    private void UpdateGlow()
+    {
+        var t = 1f - MathF.Exp(-18f * Time.Delta);
+        for (var i = 0; i < _glow.Length; i++)
+            _glow[i] = Color.Lerp(_glow[i], HasPicture ? _glowTarget[i] : Color.Black, t);
     }
 
     private void Stop()
     {
         FrameTexture = null;
-        _hookedSurface = null;
         _video?.Stop();
         _video?.Dispose();
         _video = null;
@@ -316,5 +411,6 @@
     {
         if (_hookedController.IsValid()) _hookedController.SkipAdRequested -= OnSkipAdRequested;
         Stop();
+        _beam?.Dispose();
     }
 }
