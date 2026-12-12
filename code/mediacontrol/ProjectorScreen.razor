@@ -102,6 +102,13 @@
             _pendingUrl = null;
         }
 
+        if (_hookedController != c)
+        {
+            if (_hookedController.IsValid()) _hookedController.SkipAdRequested -= OnSkipAdRequested;
+            _hookedController = c;
+            c.SkipAdRequested += OnSkipAdRequested;
+        }
+
         HookWebSurface();
         AverageColor = Color.Lerp(AverageColor, _wasActive && c.Playing != null ? _targetColor : Color.Black, Time.Delta * 4f);
 
@@ -145,6 +152,7 @@
             // Web panel is created by the next render; the url is applied in OnAfterRender.
             _pendingUrl = YouTubeUrl.Replace("{id}", media.Source).Replace("{start}", ((int)position).ToString());
             _ = PrepareYouTube(_nonce);
+            _ = AdLoop(_nonce);
             return;
         }
 
@@ -195,6 +203,54 @@
         surface.TellKey(70, KeyboardModifiers.None, true);
         surface.TellChar('f', KeyboardModifiers.None);
         surface.TellKey(70, KeyboardModifiers.None, false);
+    }
+
+    // The web panel has no script API, but a "javascript:" url still runs in the page. The script reports back
+    // through the page title ("CINAD:ad:skipButton:clicked:title"), which WebSurface.PageTitle exposes.
+    private const string AdScript = "(function(){var d=document,p=d.getElementById('movie_player'),v=d.querySelector('video.html5-main-video')||d.querySelector('video');var t=d.title;if(t.indexOf('CINAD:')==0)t=window.__cinT||t;else window.__cinT=t;var ad=!!(p&&p.classList.contains('ad-showing'));var b=d.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button,.ytp-ad-skip-button-container button');var c=0;if(ad&&b&&b.offsetParent!==null){(b.closest('button')||b).click();c=1;}if(v){if(ad){if(!window.__cinM){window.__cinM=1;window.__cinMuted=v.muted;}v.muted=true;v.playbackRate=16;if(FORCE&&!c&&isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;}else if(window.__cinM){window.__cinM=0;v.playbackRate=1;v.muted=window.__cinMuted;}}d.title='CINAD:'+(ad?1:0)+':'+(b?1:0)+':'+c+':'+t;})();";
+
+    private MediaController _hookedController;
+    private bool _inAd;
+    private TimeSince _sinceScriptReply = 999;
+
+    /// <summary>True while this client's screen is showing a YouTube ad.</summary>
+    public bool InAd => _inAd;
+
+    private void OnSkipAdRequested() => RunAdScript(true);
+
+    private void RunAdScript(bool force)
+    {
+        var surface = Web?.Surface;
+        if (surface == null || !_isYouTube || !_wasActive) return;
+        surface.Url = "javascript:" + AdScript.Replace("FORCE", force ? "true" : "false");
+    }
+
+    /// <summary>
+    /// While a YouTube item plays: once a second, click "Skip" when it shows, mute and speed up unskippable ads,
+    /// and tell the host when an ad starts or ends so it can hold the length timer.
+    /// </summary>
+    private async Task AdLoop(int nonce)
+    {
+        await Task.Delay(3000);
+        while (nonce == _nonce && _isYouTube && Web?.Surface != null)
+        {
+            RunAdScript(false);
+            await Task.Delay(300);
+            if (nonce != _nonce || Web?.Surface == null) break;
+
+            var title = Web.Surface.PageTitle;
+            if (title != null && title.StartsWith("CINAD:"))
+            {
+                _sinceScriptReply = 0;
+                var inAd = title.Length > 6 && title[6] == '1';
+                if (inAd != _inAd)
+                {
+                    _inAd = inAd;
+                    Controller?.ReportAd(nonce, inAd);
+                }
+            }
+            await Task.Delay(700);
+        }
     }
 
     /// <summary>Copies web page frames into <see cref="FrameTexture"/> and samples their colour.</summary>
@@ -248,8 +304,17 @@
         _video = null;
         _directLoaded = false;
         _pendingUrl = null;
+        if (_inAd)
+        {
+            _inAd = false;
+            Controller?.ReportAd(_nonce, false);
+        }
         if (Web != null) Web.Url = "about:blank";
     }
 
-    protected override void OnDestroy() => Stop();
+    protected override void OnDestroy()
+    {
+        if (_hookedController.IsValid()) _hookedController.SkipAdRequested -= OnSkipAdRequested;
+        Stop();
+    }
 }

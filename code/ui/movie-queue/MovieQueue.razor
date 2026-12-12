@@ -56,6 +56,10 @@
                 <div class="now-buttons">
                     <div class="button" @onclick=@(() => Controller.RateMedia(true))>Like</div>
                     <div class="button" @onclick=@(() => Controller.RateMedia(false))>Dislike</div>
+                    @if (NowPlaying.Kind == MediaKind.YouTube)
+                    {
+                        <div class="button" @onclick=@(() => Controller.SkipAd())>Skip ad</div>
+                    }
                     <div class="button" @onclick=@(() => Controller.VoteSkip())>Vote skip (@Controller.SkipVotes/@SkipNeeded)</div>
                 </div>
             }

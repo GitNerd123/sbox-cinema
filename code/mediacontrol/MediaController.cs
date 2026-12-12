@@ -27,6 +27,14 @@ public sealed class MediaController : Component
 	[Sync] public int PlayNonce { get; private set; }
 	[Sync] public int SkipVotes { get; private set; }
 
+	/// <summary>Extra seconds added to every YouTube item, in case a short ad slipped past detection.</summary>
+	[Property] public float YouTubeGrace { get; set; } = 3f;
+	/// <summary>The most time (per item) the queue waits for clients that are watching an ad. Stops an endless ad from hanging the queue.</summary>
+	[Property] public float MaxAdPause { get; set; } = 90f;
+
+	/// <summary>Raised on every client when a player in the theater asks to skip the ad.</summary>
+	public event Action SkipAdRequested;
+
 	public IReadOnlyList<Media> Queue => _queueCache;
 	public Media Playing => _playingCache;
 
@@ -39,6 +47,8 @@ public sealed class MediaController : Component
 	private readonly HashSet<Guid> _skipVoters = new();
 	private readonly Dictionary<int, HashSet<Guid>> _voters = new();
 	private readonly Dictionary<Guid, bool> _ratings = new();
+	private readonly HashSet<Guid> _adViewers = new();
+	private float _adPaused;
 
 	// Client caches
 	private List<Media> _queueCache = new();
@@ -69,9 +79,15 @@ public sealed class MediaController : Component
 			return;
 		}
 
+		// The timer stops while clients show an ad (up to MaxAdPause), so ads never eat into the video.
+		_adViewers.RemoveWhere( id => !Connection.All.Any( c => c.Id == id ) );
+		if ( _adViewers.Count > 0 && _adPaused < MaxAdPause ) _adPaused += Time.Delta;
+
 		var duration = _playing.Duration > 0 ? _playing.Duration : 600f;
+		if ( _playing.Kind == MediaKind.YouTube ) duration += YouTubeGrace;
+		var elapsed = _sinceStarted - _adPaused;
 		// Advance right at the known end so no end screen / suggestions show.
-		if ( _sinceStarted > duration + 0.5f )
+		if ( elapsed > duration + 0.5f )
 		{
 			StartNext();
 			return;
@@ -80,7 +96,7 @@ public sealed class MediaController : Component
 		if ( _sinceSync > 0.5f )
 		{
 			_sinceSync = 0;
-			PlayPosition = _sinceStarted;
+			PlayPosition = Math.Max( 0, elapsed );
 		}
 	}
 
@@ -99,6 +115,8 @@ public sealed class MediaController : Component
 
 		_skipVoters.Clear();
 		_ratings.Clear();
+		_adViewers.Clear();
+		_adPaused = 0;
 		SkipVotes = 0;
 
 		if ( _queue.Count > 0 )
@@ -207,6 +225,26 @@ public sealed class MediaController : Component
 			StartNext();
 	}
 
+	/// <summary>
+	/// A client tells the host whether its screen is showing an ad. While anyone is, the host pauses the
+	/// length timer (capped by <see cref="MaxAdPause"/>).
+	/// </summary>
+	[Rpc.Host]
+	public void ReportAd( int nonce, bool inAd )
+	{
+		var caller = Rpc.Caller;
+		if ( _playing == null || nonce != PlayNonce || caller == null ) return;
+		if ( inAd ) _adViewers.Add( caller.Id ); else _adViewers.Remove( caller.Id );
+	}
+
+	/// <summary>Any player in the theater can ask every client's screen to skip the ad now.</summary>
+	[Rpc.Broadcast]
+	public void SkipAd()
+	{
+		if ( !InTheater( Rpc.Caller ) ) return;
+		SkipAdRequested?.Invoke();
+	}
+
 	[Rpc.Host]
 	public void RateMedia( bool like )
 	{
@@ -235,6 +273,14 @@ public sealed class MediaController : Component
 	{
 		try { return JsonSerializer.Deserialize<T>( json ); }
 		catch ( Exception e ) { Log.Warning( $"Bad media json: {e.Message}" ); return default; }
+	}
+
+	[ConCmd( "cinema_skipad" )]
+	public static void SkipAdCmd()
+	{
+		var player = Player.Local;
+		if ( !player.IsValid() ) return;
+		CinemaZone.Find( player.WorldPosition )?.Controller?.SkipAd();
 	}
 
 	[ConCmd( "cinema_queue" )]
