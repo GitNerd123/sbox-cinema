@@ -1,0 +1,263 @@
+{
+  "__guid": "7ca62037-3295-4c8a-8d91-8cc132f27309",
+  "GameObjects": [
+    {
+      "__guid": "8f3eee96-1503-4153-9fb8-f5ae21ef82e3",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Scene Information",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SceneInformation",
+          "__guid": "1c4537b0-ca59-43d7-8c26-b6979e8b361a",
+          "__enabled": true,
+          "Flags": 0,
+          "Title": "test",
+          "Description": "",
+          "SceneTags": ""
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "8d9ea4c8-ec2c-4f03-95cb-c924c3fca41c",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Sun",
+      "Position": "0,0,0",
+      "Rotation": "-0.0729314983,0.482239604,0.130543306,0.863182724",
+      "Scale": "1,1,1",
+      "Tags": "light_directional,light",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.DirectionalLight",
+          "__guid": "e7caa277-29ad-4c1d-82b0-0a0b11609b6b",
+          "__enabled": true,
+          "Flags": 0,
+          "__version": 1,
+          "LightColor": "0.94419,0.97767,1,1",
+          "Shadows": true,
+          "SkyColor": "0.2532,0.32006,0.35349,1",
+          "Intensity": 1
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "cb432e04-0f03-4d08-a7dc-c9745562b789",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "2D Skybox",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "skybox",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SkyBox2D",
+          "__guid": "de8cb5c1-406f-401e-b6a0-8e52b6d5f69d",
+          "__enabled": true,
+          "Flags": 0,
+          "SkyIndirectLighting": true,
+          "SkyMaterial": {
+            "Id": "e05fd285-6edd-4c7b-9b31-8a41a0265c3e",
+            "Path": "materials/skybox/skybox_day_01.vmat"
+          },
+          "Tint": "1,1,1,1"
+        },
+        {
+          "__type": "Sandbox.EnvmapProbe",
+          "__guid": "433f403d-e19b-4136-a823-911839d62445",
+          "__enabled": true,
+          "Flags": 0
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "1a01e48a-8f1b-4890-a2ce-9a2d92ee4776",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Ground",
+      "Position": "0,0,-8",
+      "Rotation": "0,0,0,1",
+      "Scale": "80,80,0.32",
+      "Tags": "solid",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.ModelRenderer",
+          "__guid": "6382b92f-b49f-465e-bdc8-a9bdf98c80bb",
+          "__enabled": true,
+          "Flags": 0,
+          "Model": "models/dev/box.vmdl",
+          "Tint": "0.5,0.5,0.5,1"
+        },
+        {
+          "__type": "Sandbox.BoxCollider",
+          "__guid": "3b375a9b-6be5-4fe9-8592-fe55541be473",
+          "__enabled": true,
+          "Flags": 0,
+          "Scale": "50,50,50",
+          "Static": true
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "6782f3cc-9b64-4ddc-a4f1-78b39c831b65",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Spawn Point",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SpawnPoint",
+          "__guid": "366519c9-d662-4865-82de-a989efda198d",
+          "__enabled": true,
+          "Flags": 0
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "1b03327e-ceed-4290-b129-59ea832d2553",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Game",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Cinema.GameBootstrap",
+          "__guid": "6446650f-5153-4b01-bba3-c532d24487fe",
+          "__enabled": true,
+          "Flags": 0,
+          "StartServer": true,
+          "StartingMoney": 500
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "b48fd88a-22d5-4de8-b299-7d4919127943",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Hud",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "aab5d5bf-0031-4733-a370-41bf3ea973f0",
+          "__enabled": true,
+          "Flags": 0
+        },
+        {
+          "__type": "Cinema.UI.Hud",
+          "__guid": "1d062fad-f9e9-4b68-951d-6a13be85c41c",
+          "__enabled": true,
+          "Flags": 0
+        }
+      ],
+      "Children": []
+    }
+  ],
+  "SceneProperties": {
+    "NetworkInterpolation": true,
+    "PhysicsMode": "Physics3D",
+    "TimeScale": 1,
+    "WantsSystemScene": true,
+    "Metadata": {
+      "Title": "test"
+    },
+    "NavMesh": {
+      "Enabled": false,
+      "IncludeStaticBodies": true,
+      "IncludeKeyframedBodies": true,
+      "EditorAutoUpdate": true,
+      "AgentHeight": 64,
+      "AgentRadius": 16,
+      "AgentStepSize": 18,
+      "AgentMaxSlope": 40,
+      "GenerateLinks": false,
+      "AgentMaxDrop": 192,
+      "AgentMaxJumpDistance": 250,
+      "AgentMaxJumpHeight": 80,
+      "ExcludedBodies": "",
+      "IncludedBodies": "",
+      "DeferGeneration": false,
+      "CustomBounds": false
+    },
+    "GameObjectSystems": {
+      "Sandbox.Clutter.ClutterGridSystem": {
+        "Storage": {
+          "$blob": "91eee243-c65c-8086-a4bb-6778a76b101e",
+          "$refs": []
+        }
+      },
+      "Sandbox.SelectionSetsSystem": {
+        "Data": {
+          "SelectionSets": []
+        }
+      }
+    }
+  },
+  "ResourceVersion": 3,
+  "Title": "test",
+  "Description": null,
+  "__references": [],
+  "__version": 3
+}

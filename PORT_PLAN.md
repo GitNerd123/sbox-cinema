@@ -4,7 +4,7 @@ Branch `scene-port`. `main` is untouched upstream. The editor compiles `code/` w
 
 ## Phase 1 (this commit): core
 
-Live in `code/`:
+Live in `code/` (assets live under `Assets/`, which the editor requires; reopen the project after moving folders):
 
 | Area | Files | Notes |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Live in `code/`:
 | Eyes/camera | `entities/IEyes.cs`, `Player.Eyes.cs`, `Player.Camera.cs` | Eye state is derived from synced `EyeAngles`; getters only. First/third person, shoulder swap and zoom kept. |
 | Util | `Settings`, `Helpers`, `MathUtil`, `AnglePosition`, `ScreenHelper`, `EasingExtension` | `Settings` uses `FileSystem.Data`; `ScreenHelper` takes a `CameraComponent`. |
 | HUD | `ui/hud/*` | `Hud` is a `PanelComponent` (needs `ScreenPanel`). Crosshair, interact prompt/border, money/status card. |
-| Test scene | `scenes/test.scene` | Ground, sun, spawn point, `GameBootstrap`, HUD. Hand-written JSON, not yet loaded in the editor: if it is rejected, rebuild the same 5 objects by hand. |
+| Test scene | `Assets/scenes/test.scene` | Ground, sun, spawn point, `GameBootstrap`, HUD. Hand-written JSON, not yet loaded in the editor: if it is rejected, rebuild the same 5 objects by hand. |
 
 Input actions were migrated into `ProjectSettings/Input.config` by the editor (and stripped from `.sbproj`).
 
@@ -47,5 +47,5 @@ Each module should be ported by implementing `ICinemaUse` as a component and rep
 
 1. Open the project; fix compile errors in `code/` (the API calls most likely to need adjusting: `Networking.CreateLobby`,
    `CharacterController` methods, `Preferences.FieldOfView`, `ModelRenderer.RenderType`).
-2. Load `scenes/test.scene`; set it as the startup scene in project settings.
+2. Load `Assets/scenes/test.scene`; set it as the startup scene in project settings.
 3. Check: spawn, WASD/jump/crouch/sprint, `view` toggles third person, `use` prompt on an `ICinemaUse` object, a second client joining.
