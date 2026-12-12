@@ -1,7 +1,6 @@
 # Port plan: old entity API -> scene system
 
-Branch `scene-port`. `main` is untouched upstream. **Nothing here has been compiled or run** - the port was written
-without the s&box editor attached, so expect a round of compile fixes on first open.
+Branch `scene-port`. `main` is untouched upstream. The editor compiles `code/` with 0 errors (5 warnings: `CitizenAnimationHelper` and `Networking.CreateLobby()` are obsolete; move to an AnimGraph2 graph and `LobbyConfig` later). Nothing has been run in play mode yet.
 
 ## Phase 1 (this commit): core
 
@@ -15,7 +14,7 @@ Live in `code/`:
 | Eyes/camera | `entities/IEyes.cs`, `Player.Eyes.cs`, `Player.Camera.cs` | Eye state is derived from synced `EyeAngles`; getters only. First/third person, shoulder swap and zoom kept. |
 | Util | `Settings`, `Helpers`, `MathUtil`, `AnglePosition`, `ScreenHelper`, `EasingExtension` | `Settings` uses `FileSystem.Data`; `ScreenHelper` takes a `CameraComponent`. |
 | HUD | `ui/hud/*` | `Hud` is a `PanelComponent` (needs `ScreenPanel`). Crosshair, interact prompt/border, money/status card. |
-| Test scene | `scenes/test.scene` | Ground, sun, spawn point, `GameBootstrap`, HUD. Hand-written JSON: if the editor rejects it, rebuild the same 5 objects by hand. |
+| Test scene | `scenes/test.scene` | Ground, sun, spawn point, `GameBootstrap`, HUD. Hand-written JSON, not yet loaded in the editor: if it is rejected, rebuild the same 5 objects by hand. |
 
 Input actions were migrated into `ProjectSettings/Input.config` by the editor (and stripped from `.sbproj`).
 

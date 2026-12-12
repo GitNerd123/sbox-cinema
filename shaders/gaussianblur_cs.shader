@@ -1,34 +1,25 @@
+// gaussianblur_cs: a standalone module, the whole shader for Borealis.Vulkan (docs/reference/borealis-standalone-modules.md).
 //=========================================================================================================================
 // Optional
 //=========================================================================================================================
-HEADER
-{
-    DevShader = true;
-    Description = "Performs a gaussian blur on an input texture, writing the result to an output texture.";
-}
+// HEADER: DevShader = true;
+// HEADER: Description = "Performs a gaussian blur on an input texture, writing the result to an output texture.";
 
 //=========================================================================================================================
 // Optional
 //=========================================================================================================================
-FEATURES
-{
-}
 
 //=========================================================================================================================
-MODES
-{
-    Default();
-}
+
+#include "sbox/pass.slangh"
+
+Mode( Default );
 
 //=========================================================================================================================
-COMMON
-{
     #include "common/shared.hlsl"
-}
 
 //=========================================================================================================================
-CS
-{
+#if ( PROGRAM == VFX_PROGRAM_CS )
 	// Input texture
     Texture2D<float4> g_tInput < Attribute("InputTexture"); > ;
     // Output texture
@@ -162,8 +153,9 @@ CS
 	}
 
     [numthreads(8, 8, 1)]
-    void MainCs(uint2 vGroupID : SV_GroupID, uint2 vGroupThreadID : SV_GroupThreadID, uint3 vThreadId : SV_DispatchThreadID )
+    [shader( "compute" )] void MainCs(uint2 vGroupID : SV_GroupID, uint2 vGroupThreadID : SV_GroupThreadID, uint3 vThreadId : SV_DispatchThreadID )
     {
 		g_tOutput[vThreadId.xy] = GaussianBlur( vGroupID, vGroupThreadID, vThreadId.xy);
     }
-}
+
+#endif // CS
