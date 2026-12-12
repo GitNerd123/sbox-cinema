@@ -34,3 +34,12 @@ Properties
 .sbox/
 cinema.slnx
 .vscode/
+
+# AI work records and local notes
+PORT_PLAN.md
+*_NOTES.md
+CLAUDE.md
+.claude/
+_work/
+*.bak
+/tmp/
