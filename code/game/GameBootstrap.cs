@@ -21,33 +21,76 @@ public sealed class GameBootstrap : Component, Component.INetworkListener
     [Property]
     public int StartingMoney { get; set; } = 500; // @TEMP: carried over from the old ClientJoined
 
+    /// <summary>
+    /// Camera used while no local player exists (editor play with a failed spawn, loading, death).
+    /// If unset, the first camera in the scene that isn't part of a player is used.
+    /// </summary>
+    [Property]
+    public CameraComponent FallbackCamera { get; set; }
+
+    private TimeSince _timeSinceStart;
+    private bool _spawnedLocal;
+
     protected override void OnStart()
     {
+        _timeSinceStart = 0;
+
         if (StartServer && !Networking.IsActive)
         {
             Networking.CreateLobby();
         }
     }
 
+    protected override void OnUpdate()
+    {
+        // OnActive may not fire (e.g. no lobby could be created); make sure someone gets a body.
+        if (!_spawnedLocal && _timeSinceStart > 1f && !Scene.GetAllComponents<Player>().Any())
+        {
+            Log.Warning("GameBootstrap: no player after 1s, spawning the local player directly");
+            SpawnPlayer(Connection.Local ?? Connection.Host);
+        }
+
+        if (!FallbackCamera.IsValid())
+        {
+            FallbackCamera = Scene.GetAllComponents<CameraComponent>()
+                .FirstOrDefault(c => c.GetComponentInParent<Player>() is null);
+        }
+
+        // The player camera takes over once it exists.
+        if (FallbackCamera.IsValid())
+            FallbackCamera.Enabled = !Player.Local.IsValid();
+    }
+
     public void OnActive(Connection channel)
     {
         Log.Info($"{channel.DisplayName} has joined the game");
+        SpawnPlayer(channel);
+    }
 
+    private void SpawnPlayer(Connection channel)
+    {
+        if (_spawnedLocal && channel == Connection.Local)
+            return;
+        if (channel == Connection.Local)
+            _spawnedLocal = true;
+
+        var name = channel?.DisplayName ?? "Local";
         var spawn = GetSpawnTransform();
         GameObject obj;
 
         if (PlayerPrefab.IsValid())
         {
-            obj = PlayerPrefab.Clone(spawn, name: $"Player - {channel.DisplayName}");
+            obj = PlayerPrefab.Clone(spawn, name: $"Player - {name}");
         }
         else
         {
-            obj = Player.Build(spawn, $"Player - {channel.DisplayName}");
+            obj = Player.Build(spawn, $"Player - {name}");
         }
 
         var player = obj.Components.Get<Player>();
         player.Money = StartingMoney;
-        obj.NetworkSpawn(channel);
+        if (Networking.IsActive)
+            obj.NetworkSpawn(channel);
     }
 
     public void OnDisconnected(Connection channel)
