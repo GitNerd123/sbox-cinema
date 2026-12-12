@@ -34,6 +34,16 @@ public sealed partial class Player
         if (!Controller.IsValid())
             return;
 
+        if (IsSeated)
+        {
+            Controller.Velocity = Vector3.Zero;
+            WorldPosition = Seat.SeatPosition;
+            WorldRotation = Seat.WorldRotation;
+            if (Input.Pressed("Jump"))
+                StopUsing();
+            return;
+        }
+
         IsCrouching = Input.Down("Duck") && !Noclip;
         Controller.Height = IsCrouching ? 48f : 72f;
 
@@ -42,14 +52,14 @@ public sealed partial class Player
         if (Noclip)
         {
             var look = EyeAngles.ToRotation();
-            var dir = Input.AnalogMove.x * look.Forward + Input.AnalogMove.y * look.Right;
+            var dir = MoveInput.x * look.Forward + MoveInput.y * look.Right;
             WorldPosition += dir * SprintSpeed * 2f * Time.Delta;
             Controller.Velocity = Vector3.Zero;
             WorldRotation = yaw;
             return;
         }
 
-        var wish = (yaw * new Vector3(Input.AnalogMove.x, Input.AnalogMove.y, 0)).ClampLength(1f) * GetWishSpeed();
+        var wish = (yaw * new Vector3(MoveInput.x, MoveInput.y, 0)).ClampLength(1f) * GetWishSpeed();
         var gravity = Scene.PhysicsWorld.Gravity;
 
         if (Controller.IsOnGround)
@@ -86,6 +96,8 @@ public sealed partial class Player
         if (!Animator.IsValid() || !Controller.IsValid())
             return;
 
+        Animator.IsSitting = IsSeated;
+        Animator.Sitting = IsSeated ? CitizenAnimationHelper.SittingStyle.Chair1 : CitizenAnimationHelper.SittingStyle.None;
         Animator.WithVelocity(Controller.Velocity);
         Animator.IsGrounded = Controller.IsOnGround;
         Animator.WithLook(EyeAngles.Forward, 1f, 0.75f, 0.5f);

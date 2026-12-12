@@ -27,6 +27,13 @@ public sealed partial class Player : Component, IEyes
     [Property]
     public CameraComponent Camera { get; set; }
 
+    /// <summary>The theater the player stands in, or null (lobby, outside). Local player only.</summary>
+    public CinemaZone Zone { get; private set; }
+
+    /// <summary>The chair this player sits in (the chair's host-owned OccupantId says so), or null.</summary>
+    public CinemaChair Seat { get; private set; }
+    public bool IsSeated => Seat.IsValid();
+
     [Sync]
     public bool ThirdPersonCamera { get; set; }
 
@@ -88,11 +95,13 @@ public sealed partial class Player : Component, IEyes
 
     protected override void OnUpdate()
     {
+        UpdateSeat();
         UpdateAnimation();
 
         if (IsProxy)
             return;
 
+        Zone = CinemaZone.Find(WorldPosition);
         UpdateInput();
         UpdateEyes();
         UpdateCamera();
@@ -105,6 +114,26 @@ public sealed partial class Player : Component, IEyes
             return;
 
         MoveTick();
+    }
+
+    private void UpdateSeat()
+    {
+        var id = Network.Owner?.Id ?? Connection.Local?.Id ?? System.Guid.Empty;
+        if (Seat.IsValid() && Seat.OccupantId == id)
+            return;
+
+        Seat = null;
+        if (id == System.Guid.Empty)
+            return;
+
+        foreach (var chair in Scene.GetAllComponents<CinemaChair>())
+        {
+            if (chair.OccupantId == id)
+            {
+                Seat = chair;
+                break;
+            }
+        }
     }
 
     [ConCmd("noclip")]

@@ -1,0 +1,31 @@
+@using System;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@attribute [StyleSheet("ZoneCard.scss")]
+
+<root>
+    @if (Controller != null)
+    {
+        <div class="card">
+            <div class="room">@Controller.ScreenName</div>
+            @if (Controller.Playing != null)
+            {
+                <div class="playing">Now playing: @Controller.Playing.Title</div>
+                <div class="hint">R: movie queue</div>
+            }
+            else
+            {
+                <div class="playing">Nothing is playing</div>
+                <div class="hint">Press R to queue a movie</div>
+            }
+        </div>
+    }
+</root>
+
+@code {
+    MediaController Controller => Player.Local?.Zone?.Controller;
+
+    protected override int BuildHash() => HashCode.Combine(Controller?.ScreenName, Controller?.PlayingJson);
+}

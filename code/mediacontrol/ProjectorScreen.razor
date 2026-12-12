@@ -1,0 +1,143 @@
+@using System;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema
+@inherits PanelComponent
+
+@* Put on the screen object next to a WorldPanel and a MediaController. *@
+<root>
+    @if (ShowYouTube)
+    {
+        <WebPanel @ref=Web class="video" />
+    }
+    else if (ShowVideo)
+    {
+        <Image @ref=VideoImage class="video" />
+    }
+    else
+    {
+        <div class="idle">
+            <div class="title">@Controller?.ScreenName</div>
+            <div class="sub">@IdleText</div>
+        </div>
+    }
+</root>
+
+@code {
+    /// <summary>Beyond this distance (units) a client does not decode/play the video.</summary>
+    [Property] public float ActiveRange { get; set; } = 1800f;
+    [Property] public float AudioDistance { get; set; } = 1400f;
+    [Property] public float Volume { get; set; } = 1f;
+
+    public MediaController Controller => Components.Get<MediaController>();
+
+    WebPanel Web { get; set; }
+    Image VideoImage { get; set; }
+
+    private VideoPlayer _video;
+    private int _nonce = -1;
+    private bool _wasActive;
+    private bool _isYouTube;
+    private bool _directLoaded;
+    private string _idle = "Waiting for a movie. Press R to queue one.";
+
+    bool ShowYouTube => _wasActive && _isYouTube && Controller?.Playing != null;
+    bool ShowVideo => _wasActive && !_isYouTube && Controller?.Playing != null;
+    string IdleText => Controller?.Playing != null ? "Too far away to play." : _idle;
+
+    /// <summary>For tests and debugging.</summary>
+    public string DebugState => $"active={_wasActive} yt={_isYouTube} loaded={_directLoaded} t={_video?.PlaybackTime:0.0}/{_video?.Duration:0.0} size={_video?.Width}x{_video?.Height} tex={_video?.Texture?.IsValid()}";
+
+    protected override int BuildHash() => HashCode.Combine(Controller?.PlayNonce, _wasActive, _isYouTube, Controller?.Playing?.Id);
+
+    protected override void OnStart()
+    {
+        // Own sizing: 16:9 screen texture.
+        Panel.Style.Width = Length.Percent(100);
+        Panel.Style.Height = Length.Percent(100);
+    }
+
+    protected override void OnUpdate()
+    {
+        var c = Controller;
+        if (!c.IsValid()) return;
+
+        var player = Player.Local;
+        var active = player.IsValid()
+            && c.Playing != null
+            && player.WorldPosition.Distance(WorldPosition) < ActiveRange;
+
+        if (c.PlayNonce != _nonce || active != _wasActive)
+        {
+            _nonce = c.PlayNonce;
+            Stop();
+            _wasActive = active;
+            if (active) Start(c.Playing, c.PlayPosition);
+            StateHasChanged();
+        }
+
+        if (_pendingUrl != null && Web != null)
+        {
+            Web.Url = _pendingUrl;
+            _pendingUrl = null;
+        }
+
+        if (!_wasActive) return;
+
+        if (_video != null)
+        {
+            _video.Present();
+            _video.Audio.Position = WorldPosition;
+            _video.Audio.Distance = AudioDistance;
+            _video.Audio.Volume = Volume;
+
+            if (VideoImage != null && _video.Texture.IsValid())
+                VideoImage.Texture = _video.Texture;
+
+            if (_directLoaded)
+            {
+                // Resync when we drift from the host clock.
+                if (MathF.Abs(_video.PlaybackTime - c.PlayPosition) > 3f && c.PlayPosition < _video.Duration)
+                    _video.Seek(c.PlayPosition);
+            }
+        }
+    }
+
+    private void Start(Media media, float position)
+    {
+        _isYouTube = media.Kind == MediaKind.YouTube;
+        if (_isYouTube)
+        {
+            // Web panel is created by the next render; the url is applied in OnAfterRender.
+            _pendingUrl = $"https://www.youtube.com/embed/{media.Source}?autoplay=1&controls=0&rel=0&modestbranding=1&start={(int)position}";
+            return;
+        }
+
+        _directLoaded = false;
+        _video = new VideoPlayer();
+        var nonce = _nonce;
+        _video.OnLoaded = () =>
+        {
+            _directLoaded = true;
+            Controller?.ReportDuration(nonce, _video.Duration);
+            if (position > 1f && position < _video.Duration) _video.Seek(position);
+        };
+        _video.OnFinished = () => { };
+        _video.Repeat = false;
+        _video.Play(media.Source);
+    }
+
+    private string _pendingUrl;
+
+    private void Stop()
+    {
+        _video?.Stop();
+        _video?.Dispose();
+        _video = null;
+        _directLoaded = false;
+        _pendingUrl = null;
+        if (Web != null) Web.Url = "about:blank";
+    }
+
+    protected override void OnDestroy() => Stop();
+}

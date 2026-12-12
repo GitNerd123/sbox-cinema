@@ -41,6 +41,7 @@ public sealed partial class Player
             CloseMenu();
 
         ActiveMenu = menu.Open() ? menu : null;
+        Mouse.Visibility = ActiveMenu != null ? MouseVisibility.Visible : MouseVisibility.Auto;
     }
 
     /// <summary>
@@ -53,6 +54,7 @@ public sealed partial class Player
 
         ActiveMenu?.Close();
         ActiveMenu = null;
+        Mouse.Visibility = MouseVisibility.Auto;
     }
 
     public void ToggleMenu(IMenuScreen menu)

@@ -1,0 +1,134 @@
+@using System;
+@using System.Collections.Generic;
+@using System.Linq;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@implements IMenuScreen
+@attribute [StyleSheet("MovieQueue.scss")]
+
+<root class="@(IsOpen ? "visible" : "")">
+    <div class="container">
+        <div class="header">
+            <div class="title">@(Controller?.ScreenName ?? "Media Player")</div>
+            <div class="button" @onclick=@OnClose>Close</div>
+        </div>
+
+        <div class="section add">
+            <div class="label">Add to queue (YouTube link/id or direct video URL):</div>
+            <div class="entry-row">
+                <TextEntry @ref=Entry class="entry" />
+                <div class="button" @onclick=@OnQueue>Add</div>
+            </div>
+        </div>
+
+        <div class="section rows">
+            @if (Queue.Count == 0)
+            {
+                <div class="empty">The queue is empty.</div>
+            }
+            @for (var i = 0; i < Queue.Count; i++)
+            {
+                var movie = Queue[i];
+                var index = i + 1;
+                <div class="row">
+                    <div class="count">@index</div>
+                    <div class="name">@movie.Title</div>
+                    <div class="duration">@movie.DurationFormatted</div>
+                    <div class="requestor">@movie.RequestorName</div>
+                    <div class="score">@movie.Score</div>
+                    <div class="button small" @onclick=@(() => Controller.VoteMedia(movie.Id, true))>+</div>
+                    <div class="button small" @onclick=@(() => Controller.VoteMedia(movie.Id, false))>-</div>
+                    @if (movie.RequestorId == Connection.Local?.Id)
+                    {
+                        <div class="button small remove" @onclick=@(() => Controller.RemoveMedia(movie.Id))>x</div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="section now">
+            @if (NowPlaying != null)
+            {
+                <div class="now-title">Now playing: @NowPlaying.Title</div>
+                <div class="now-meta">@TimeString - requested by @NowPlaying.RequestorName - @NowPlaying.Likes up / @NowPlaying.Dislikes down</div>
+                <div class="now-buttons">
+                    <div class="button" @onclick=@(() => Controller.RateMedia(true))>Like</div>
+                    <div class="button" @onclick=@(() => Controller.RateMedia(false))>Dislike</div>
+                    <div class="button" @onclick=@(() => Controller.VoteSkip())>Vote skip (@Controller.SkipVotes/@SkipNeeded)</div>
+                </div>
+            }
+            else
+            {
+                <div class="now-title">Nothing is playing.</div>
+            }
+        </div>
+    </div>
+</root>
+
+@code {
+    public static MovieQueue Instance { get; private set; }
+
+    public string Name => "Movie Queue";
+    public bool IsOpen { get; private set; }
+
+    public MediaController Controller { get; private set; }
+    TextEntry Entry { get; set; }
+
+    IReadOnlyList<Media> Queue => Controller?.Queue ?? (IReadOnlyList<Media>)Array.Empty<Media>();
+    Media NowPlaying => Controller?.Playing;
+    int SkipNeeded => Math.Max(1, (int)Math.Ceiling((Controller?.AudienceCount ?? 1) / 2f));
+
+    string TimeString => NowPlaying == null ? "" :
+        $"{TimeSpan.FromSeconds(Controller.PlayPosition):m\\:ss} / {NowPlaying.DurationFormatted}";
+
+    public MovieQueue()
+    {
+        Instance = this;
+    }
+
+    /// <summary>Opens the queue for the theater the local player is standing in.</summary>
+    public bool Open()
+    {
+        var zone = Player.Local?.Zone;
+        if (zone == null || !zone.Controller.IsValid())
+            return false;
+
+        Controller = zone.Controller;
+        IsOpen = true;
+        return true;
+    }
+
+    public void Close()
+    {
+        IsOpen = false;
+        Controller = null;
+    }
+
+    void OnClose() => Player.Local?.CloseMenu(this);
+
+    void OnQueue()
+    {
+        var text = Entry?.Text?.Trim();
+        if (string.IsNullOrEmpty(text) || Controller == null)
+            return;
+
+        if (Media.ParseYouTubeId(text) == null && !Media.IsDirectUrl(text, out _))
+        {
+            Log.Warning("Enter a YouTube link/id or a direct video URL (http/https).");
+            return;
+        }
+
+        Entry.Text = "";
+        Controller.RequestMedia(text);
+    }
+
+    protected override int BuildHash()
+    {
+        if (!IsOpen)
+            return 0;
+
+        return HashCode.Combine(Controller?.QueueJson, Controller?.PlayingJson, (int)(Controller?.PlayPosition ?? 0), Controller?.SkipVotes);
+    }
+}

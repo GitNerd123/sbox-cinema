@@ -1,4 +1,5 @@
 using Sandbox;
+using Cinema.UI;
 
 namespace Cinema;
 
@@ -13,7 +14,15 @@ public sealed partial class Player
 
     private void UpdateInput()
     {
-        MoveInput = Input.AnalogMove;
+        MoveInput = IsMenuOpen ? Vector3.Zero : Input.AnalogMove;
+
+        if (!IsMenuOpen && Input.Pressed("reload"))
+            OpenMenu(MovieQueue.Instance);
+        else if (IsMenuOpen && Input.EscapePressed)
+        {
+            Input.EscapePressed = false;
+            CloseMenu();
+        }
 
         if (IsMenuOpen)
             return;
