@@ -1,0 +1,22 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "0.95,1.05,0",
+  "Decibels": 74,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/snack/papercup_hit_hard01.vsnd",
+    "sounds/snack/papercup_hit_hard02.vsnd",
+    "sounds/snack/papercup_hit_hard03.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 900
+}

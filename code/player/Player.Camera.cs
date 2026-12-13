@@ -27,7 +27,7 @@ public sealed partial class Player
         _fov = Input.Down("Zoom") ? MathX.Lerp(_fov, 30f, Time.Delta * 7f) : defaultFov;
         Camera.FieldOfView = _fov;
 
-        var rot = EyeRotation;
+        var rot = EyeRotation * DrunkSway;
 
         if (ThirdPersonCamera)
         {

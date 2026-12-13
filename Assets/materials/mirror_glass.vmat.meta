@@ -1,0 +1,30 @@
+{
+  "guid": "74008c01-04c9-4f7a-9cb6-c4d522e985ad",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Mirror Glass",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "mirror_glass",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [
+        "gkaf.wood_panel#11662"
+      ],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
+}

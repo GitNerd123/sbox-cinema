@@ -29,6 +29,8 @@
     /// <summary>Beyond this distance (units) a client does not decode/play the video.</summary>
     [Property] public float ActiveRange { get; set; } = 2600f;
     [Property] public float AudioDistance { get; set; } = 2000f;
+    /// <summary>With several rooms next to each other: only play for players inside this screen's zone, grown by this much. Negative = distance only.</summary>
+    [Property] public float ZoneMargin { get; set; } = -1f;
     /// <summary>
     /// Page loaded in the web panel for YouTube media. The /embed player (also youtube-nocookie) refuses to
     /// play without a referrer (error 153), the web panel only allows listed domains so we cannot host a wrapper
@@ -110,7 +112,8 @@
         var player = Player.Local;
         var active = player.IsValid()
             && c.Playing != null
-            && player.WorldPosition.Distance(WorldPosition) < ActiveRange;
+            && player.WorldPosition.Distance(WorldPosition) < ActiveRange
+            && InRoom(player.WorldPosition);
 
         if (c.PlayNonce != _nonce || active != _wasActive)
         {
@@ -167,6 +170,13 @@
                     _video.Seek(c.PlayPosition);
             }
         }
+    }
+
+    private bool InRoom(Vector3 point)
+    {
+        if (ZoneMargin < 0f) return true;
+        var zones = Scene.GetAllComponents<CinemaZone>().Where(z => z.Controller == Controller);
+        return !zones.Any() || zones.Any(z => BBox.FromPositionAndSize(z.WorldPosition, z.Size).Grow(ZoneMargin).Contains(point));
     }
 
     private void Start(Media media, float position)
@@ -231,8 +241,9 @@
     }
 
     // The web panel has no script API, but a "javascript:" url still runs in the page. The script reports back
-    // through the page title ("CINAD:ad:skipButton:clicked:title"), which WebSurface.PageTitle exposes.
-    private const string AdScript = "(function(){var d=document,p=d.getElementById('movie_player'),v=d.querySelector('video.html5-main-video')||d.querySelector('video');var t=d.title;if(t.indexOf('CINAD:')==0)t=window.__cinT||t;else window.__cinT=t;var ad=!!(p&&p.classList.contains('ad-showing'));var b=d.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button,.ytp-ad-skip-button-container button');var c=0;if(ad&&b&&b.offsetParent!==null){(b.closest('button')||b).click();c=1;}if(v){if(ad){if(!window.__cinM){window.__cinM=1;window.__cinMuted=v.muted;}v.muted=true;v.playbackRate=16;if(FORCE&&!c&&isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;}else if(window.__cinM){window.__cinM=0;v.playbackRate=1;v.muted=window.__cinMuted;}}d.title='CINAD:'+(ad?1:0)+':'+(b?1:0)+':'+c+':'+t;})();";
+    // through the page title ("CINAD:ad:skipButton:x,y:title"), which WebSurface.PageTitle exposes.
+    // It only finds the skip button: YouTube ignores clicks made by a script, so ClickSkip presses it with the mouse.
+    private const string AdScript = "(function(){var d=document,p=d.getElementById('movie_player'),v=d.querySelector('video.html5-main-video')||d.querySelector('video');var t=d.title;if(t.indexOf('CINAD:')==0)t=window.__cinT||t;else window.__cinT=t;var ad=!!(p&&p.classList.contains('ad-showing'));var b=null,c='0';d.querySelectorAll('.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button,.ytp-ad-skip-button-container button').forEach(function(e){var q=e.getBoundingClientRect(),y=getComputedStyle(e);if(!b&&q.width>4&&q.height>4&&y.visibility!='hidden'&&y.display!='none'){b=e;c=Math.round((q.left+q.width/2)*devicePixelRatio)+','+Math.round((q.top+q.height/2)*devicePixelRatio);}});if(v){if(ad){if(!window.__cinM){window.__cinM=1;window.__cinMuted=v.muted;}v.muted=true;v.playbackRate=16;if(FORCE&&!b&&isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration;}else if(window.__cinM){window.__cinM=0;v.playbackRate=1;v.muted=window.__cinMuted;}}d.title='CINAD:'+(ad?1:0)+':'+(b?1:0)+':'+c+':'+t;})();";
 
     private MediaController _hookedController;
     private bool _inAd;
@@ -250,6 +261,22 @@
         surface.Url = "javascript:" + AdScript.Replace("FORCE", force ? "true" : "false");
     }
 
+    /// <summary>Presses the skip button the script found, at the position it reported in surface pixels.</summary>
+    private void ClickSkip(string title)
+    {
+        var parts = title.Split(':', 5);
+        if (parts.Length < 5 || parts[2] != "1") return;
+        var xy = parts[3].Split(',');
+        if (xy.Length != 2 || !int.TryParse(xy[0], out var x) || !int.TryParse(xy[1], out var y)) return;
+
+        var surface = Web.Surface;
+        surface.TellMouseMove(new Vector2(x, y));
+        surface.TellMouseButton(MouseButtons.Left, true);
+        surface.TellMouseButton(MouseButtons.Left, false);
+        // Leave the button, or the player keeps its controls on screen.
+        surface.TellMouseMove(new Vector2(2, 2));
+    }
+
     /// <summary>
     /// While a YouTube item plays: once a second, click "Skip" when it shows, mute and speed up unskippable ads,
     /// and tell the host when an ad starts or ends so it can hold the length timer.
@@ -257,11 +284,12 @@
     private async Task AdLoop(int nonce)
     {
         await Task.Delay(3000);
-        while (nonce == _nonce && _isYouTube && Web?.Surface != null)
+        while (nonce == _nonce && _isYouTube && this.IsValid())
         {
             RunAdScript(false);
             await Task.Delay(300);
-            if (nonce != _nonce || Web?.Surface == null) break;
+            if (nonce != _nonce || !this.IsValid()) break;
+            if (Web?.Surface == null) continue; // not created yet
 
             var title = Web.Surface.PageTitle;
             if (title != null && title.StartsWith("CINAD:"))
@@ -273,6 +301,7 @@
                     _inAd = inAd;
                     Controller?.ReportAd(nonce, inAd);
                 }
+                if (inAd) ClickSkip(title);
             }
             await Task.Delay(700);
         }

@@ -1,0 +1,22 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "1,1,0",
+  "Decibels": 66,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/fun/arcade_01.vsnd",
+    "sounds/fun/arcade_02.vsnd",
+    "sounds/fun/arcade_03.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 600
+}

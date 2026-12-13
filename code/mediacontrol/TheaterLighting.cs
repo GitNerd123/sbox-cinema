@@ -10,7 +10,7 @@ namespace Cinema;
 /// picture through the haze as a visible beam, and the screen lights the room. A cinema screen is matte, so it never
 /// throws its picture back at the walls: it glows like a big soft panel. That is done with a grid of wide lights on the
 /// screen, each with the colour of its part of the picture. Visual only, runs on every client. Put it next to
-/// <see cref="ProjectorScreen"/>; the room lights are the lights tagged <c>room_light</c>.
+/// <see cref="ProjectorScreen"/>; the room lights are the lights tagged <c>room_light</c> in its zone.
 /// </summary>
 public sealed class TheaterLighting : Component
 {
@@ -92,14 +92,16 @@ public sealed class TheaterLighting : Component
 			_glow[row * ProjectorScreen.GlowColumns + column] = light;
 		}
 
-		// Haze: a faint volumetric fog box over the room, only lights with fog enabled show it.
-		if ( HazeSize.x > 0 && !Scene.GetAllComponents<VolumetricFogVolume>().Any() )
+		// Haze: a faint volumetric fog box over this room, only lights with fog enabled show it.
+		if ( HazeSize.x > 0 )
 		{
 			if ( !Scene.GetAllComponents<VolumetricFogController>().Any() )
 				CreateChild( "Volumetric Fog", Vector3.Zero, Rotation.Identity ).Components.Create<VolumetricFogController>();
 
-			var mid = (boothPos + WorldPosition) * 0.5f;
-			var haze = CreateChild( "Theater Haze", mid.WithZ( HazeSize.z * 0.5f ), Rotation.Identity ).Components.Create<VolumetricFogVolume>();
+			// Centred on the theater's zone if it has one, floors can step down below the entrance.
+			var zone = Scene.GetAllComponents<CinemaZone>().FirstOrDefault( z => z.Controller == _controller );
+			var center = zone.IsValid() ? zone.WorldPosition : ((boothPos + WorldPosition) * 0.5f).WithZ( HazeSize.z * 0.5f );
+			var haze = CreateChild( "Theater Haze", center, Rotation.Identity ).Components.Create<VolumetricFogVolume>();
 			haze.Bounds = BBox.FromPositionAndSize( Vector3.Zero, HazeSize );
 			haze.Strength = HazeStrength;
 			// Nearly even through the room, fading only at its edges.
@@ -120,6 +122,13 @@ public sealed class TheaterLighting : Component
 		return light;
 	}
 
+	/// <summary>With several theaters in a map, each one only dims the lights inside its own zones.</summary>
+	private bool InThisTheater( Vector3 point )
+	{
+		var zones = Scene.GetAllComponents<CinemaZone>().Where( z => z.Controller == _controller );
+		return !zones.Any() || zones.Any( z => z.Contains( point ) );
+	}
+
 	protected override void OnUpdate()
 	{
 		if ( !_controller.IsValid() || !_screen.IsValid() || _beam == null )
@@ -130,6 +139,7 @@ public sealed class TheaterLighting : Component
 		// Remember what the room lights were authored at; they come and go with the scene.
 		foreach ( var go in Scene.FindAllWithTag( RoomLightTag ) )
 		{
+			if ( !InThisTheater( go.WorldPosition ) ) continue;
 			foreach ( var light in go.Components.GetAll<Light>() )
 				_baseIntensity.TryAdd( light, light.Intensity );
 		}

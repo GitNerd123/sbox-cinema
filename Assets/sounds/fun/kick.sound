@@ -1,0 +1,20 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "0.9,1.15,0",
+  "Decibels": 72,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/fun/kick.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 900
+}

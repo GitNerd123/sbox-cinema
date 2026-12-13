@@ -1,3 +1,30 @@
 {
-  "guid": "a7a56d42-3a9a-480f-94aa-2099dd995a0e"
+  "guid": "a7a56d42-3a9a-480f-94aa-2099dd995a0e",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Cinema Toilet",
+      "Type": "model",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "cinema_toilet",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [
+        "facepunch.toilet_a#442635"
+      ],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
 }

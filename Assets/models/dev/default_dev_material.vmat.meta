@@ -1,3 +1,28 @@
 {
-  "guid": "8de8e641-7dd8-410f-b218-6e32adecd952"
+  "guid": "8de8e641-7dd8-410f-b218-6e32adecd952",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Default Dev Material",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "default_dev_material",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
 }

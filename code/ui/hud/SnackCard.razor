@@ -1,0 +1,26 @@
+@using System;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@attribute [StyleSheet("SnackCard.scss")]
+
+<root>
+    @if (Player.Local is { HasSnack: true } player)
+    {
+        <div class="card">
+            <div class="name">@player.SnackInfo.Name</div>
+            <div class="bites">
+                @for (var i = 0; i < player.SnackInfo.Bites; i++)
+                {
+                    <div class="bite @(i < player.SnackLeft ? "full" : "")" />
+                }
+            </div>
+            <div class="hint">Left click: @player.SnackInfo.Verb   Right click: throw</div>
+        </div>
+    }
+</root>
+
+@code {
+    protected override int BuildHash() => HashCode.Combine(Player.Local?.Snack, Player.Local?.SnackLeft);
+}

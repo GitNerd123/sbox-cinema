@@ -1,0 +1,30 @@
+{
+  "guid": "e3b944aa-3732-4db5-8c1e-7e377bcacd46",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Glow Tint",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "glow_tint",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [
+        "gkaf.wood_panel#11662"
+      ],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
+}

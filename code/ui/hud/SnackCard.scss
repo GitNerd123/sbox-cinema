@@ -1,0 +1,20 @@
+SnackCard {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+
+    .card {
+        flex-direction: column;
+        padding: 10px 16px;
+        background-color: rgba(20, 8, 10, 0.8);
+        border-left: 4px solid #c9a24b;
+        color: #f2e6c4;
+        font-family: Poppins;
+
+        .name { font-size: 20px; }
+        .bites { margin-top: 6px; }
+        .bite { width: 16px; height: 12px; margin-right: 4px; background-color: rgba(255, 255, 255, 0.15); border-radius: 4px; }
+        .bite.full { background-color: #ffd66b; }
+        .hint { font-size: 14px; opacity: 0.6; margin-top: 6px; }
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "0.85,1.2,0",
+  "Decibels": 72,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/toilet/shit_01.vsnd",
+    "sounds/toilet/shit_02.vsnd",
+    "sounds/toilet/shit_03.vsnd",
+    "sounds/toilet/shit_04.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 900
+}

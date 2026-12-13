@@ -97,15 +97,19 @@ public sealed partial class Player : Component, IEyes
     {
         UpdateSeat();
         UpdateAnimation();
-
         if (IsProxy)
+        {
+            UpdateSnackModels();
             return;
+        }
 
         Zone = CinemaZone.Find(WorldPosition);
         UpdateInput();
         UpdateEyes();
         UpdateCamera();
+        UpdateSnackModels();
         TickUse();
+        TickSnack();
     }
 
     protected override void OnFixedUpdate()

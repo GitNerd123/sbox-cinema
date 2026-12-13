@@ -1,0 +1,27 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "1,1,0",
+  "Decibels": 76,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/fun/piano_01.vsnd",
+    "sounds/fun/piano_02.vsnd",
+    "sounds/fun/piano_03.vsnd",
+    "sounds/fun/piano_04.vsnd",
+    "sounds/fun/piano_05.vsnd",
+    "sounds/fun/piano_06.vsnd",
+    "sounds/fun/piano_07.vsnd",
+    "sounds/fun/piano_08.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 1100
+}

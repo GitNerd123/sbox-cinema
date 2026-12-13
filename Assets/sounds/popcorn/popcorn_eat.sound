@@ -1,0 +1,22 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "0.92,1.10,0",
+  "Decibels": 62,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/popcorn/popcorn_eat_01.vsnd",
+    "sounds/popcorn/popcorn_eat_02.vsnd",
+    "sounds/popcorn/popcorn_eat_03.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 500
+}

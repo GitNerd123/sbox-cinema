@@ -1,0 +1,22 @@
+{
+  "UI": false,
+  "Volume": "1.00,1.00,0",
+  "Pitch": "0.95,1.25,1",
+  "Decibels": 82,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/popcorn/popcorn_explode_01.vsnd",
+    "sounds/popcorn/popcorn_explode_02.vsnd",
+    "sounds/popcorn/popcorn_explode_03.vsnd"
+  ],
+  "Occlusion": false,
+  "Reflections": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "ResourceVersion": 0,
+  "__version": 0,
+  "__references": [],
+  "Distance": 900
+}
