@@ -1,0 +1,30 @@
+{
+  "guid": "8c961a83-d2d7-49cf-ac7a-04223935a72b",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Pool Water",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "pool_water",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [
+        "frogpond.deckchair#12966"
+      ],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
+}

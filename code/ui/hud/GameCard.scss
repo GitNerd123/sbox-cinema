@@ -1,0 +1,27 @@
+GameCard {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    flex-direction: column;
+    align-items: center;
+    font-family: Poppins;
+    color: #f2e6c4;
+
+    .card {
+        flex-direction: column;
+        align-items: center;
+        padding: 12px 24px;
+        background-color: rgba(20, 8, 10, 0.85);
+        border-bottom: 4px solid #c9a24b;
+    }
+
+    .title { font-size: 24px; color: #ffd66b; }
+    .stats { margin-top: 4px; }
+    .stat { font-size: 20px; margin: 0 14px; }
+    .hint { font-size: 15px; opacity: 0.8; margin-top: 8px; }
+    .power { width: 320px; height: 16px; margin-top: 10px; background-color: rgba(255, 255, 255, 0.14); }
+    .level { height: 100%; background-color: #ff7a1a; }
+    .tip { font-size: 16px; padding: 6px 16px; background-color: rgba(20, 8, 10, 0.7); }
+    .notice { position: absolute; bottom: 420px; font-size: 52px; color: #ffd66b; text-stroke: 8px rgba(20, 8, 10, 0.9); }
+}

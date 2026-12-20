@@ -16,7 +16,9 @@ public sealed partial class Player
     {
         MoveInput = IsMenuOpen ? Vector3.Zero : Input.AnalogMove;
 
-        if (!IsMenuOpen && Input.Pressed("reload"))
+        if (!IsMenuOpen && Input.Pressed("Chat"))
+            OpenMenu(ChatBox.Instance);
+        else if (!IsMenuOpen && !IsBuilding && Input.Pressed("reload"))
             OpenMenu(MovieQueue.Instance);
         else if (IsMenuOpen && Input.EscapePressed)
         {

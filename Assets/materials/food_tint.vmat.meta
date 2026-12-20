@@ -1,0 +1,30 @@
+{
+  "guid": "5b494311-59d2-442f-a632-bedb319db63e",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Food Tint",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "food_tint",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [
+        "frogpond.deckchair#12966"
+      ],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "ParentPackage": "cinemateam.cinema"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
+}

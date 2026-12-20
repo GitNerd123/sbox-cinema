@@ -1,0 +1,146 @@
+@using System;
+@using System.Linq;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@implements IMenuScreen
+@attribute [StyleSheet("CondoMenus.scss")]
+
+@* Furniture: what you own, the shop, and the looks of your own condo. *@
+<root class="@(IsOpen ? "visible" : "")">
+    @if (IsOpen && Player.IsValid())
+    {
+        <div class="container">
+            <div class="header">
+                <div class="title">@(Home ? $"Condo {Cinema.Condo.Mine.Number}" : "Furniture")</div>
+                <div class="money">$@Player.Money</div>
+                <div class="button" @onclick=@OnClose>Close</div>
+            </div>
+            <div class="tabs">
+                <div class="tab @(Tab == Mine ? "on" : "")" @onclick=@(() => Tab = Mine)>My things</div>
+                @foreach (var category in FurnitureCatalog.Categories)
+                {
+                    <div class="tab shop @(Tab == category ? "on" : "")" @onclick=@(() => Tab = category)>@category</div>
+                }
+                @if (Cinema.Condo.Mine != null)
+                {
+                    <div class="tab @(Tab == Room ? "on" : "")" @onclick=@(() => Tab = Room)>Room</div>
+                }
+            </div>
+
+            @if (Tab == Room && Cinema.Condo.Mine is { } condo)
+            {
+                <div class="room">
+                    <div class="label">Walls</div>
+                    <div class="row">
+                        @for (var i = 0; i < condo.Walls.Count; i++)
+                        {
+                            var n = i;
+                            <div class="button @(condo.WallStyle == n ? "chosen" : "")" @onclick=@(() => condo.RequestStyle(n, condo.FloorStyle))>@condo.Walls[n].Name</div>
+                        }
+                    </div>
+                    <div class="label">Floor</div>
+                    <div class="row">
+                        @for (var i = 0; i < condo.Floors.Count; i++)
+                        {
+                            var n = i;
+                            <div class="button @(condo.FloorStyle == n ? "chosen" : "")" @onclick=@(() => condo.RequestStyle(condo.WallStyle, n))>@condo.Floors[n].Name</div>
+                        }
+                    </div>
+                    <div class="label">Visitors</div>
+                    <div class="row">
+                        <div class="button" @onclick=@(() => condo.RequestLock(!condo.Locked))>@(condo.Locked ? "Locked: open the door" : "Open: lock the door")</div>
+                        <div class="button" @onclick=@(() => condo.RequestSendHome())>Send visitors home</div>
+                    </div>
+                    <div class="label">@condo.PieceCount of @Cinema.Condo.MaxPieces things placed</div>
+                </div>
+            }
+            else
+            {
+                @if (Tab == Mine)
+                {
+                    <div class="row">
+                        @if (Home)
+                        {
+                            <div class="button big" @onclick=@(() => Build(null))>Move or put away what is here</div>
+                        }
+                        else
+                        {
+                            <div class="label">Go to your condo to place these.</div>
+                        }
+                    </div>
+                }
+                <div class="items">
+                    @foreach (var item in FurnitureCatalog.All.Where(i => Tab == Mine ? Player.CountItem(i.Key) > 0 : i.Category == Tab))
+                    {
+                        var owned = Player.CountItem(item.Key);
+                        <div class="item">
+                            <img src="@item.Icon" />
+                            <div class="name">@item.Name</div>
+                            @if (owned > 0)
+                            {
+                                <div class="owned">x@(owned)</div>
+                            }
+                            <div class="row">
+                                @if (Tab != Mine)
+                                {
+                                    <div class="button small @(Player.CanAfford(item.Price) ? "" : "off")" @onclick=@(() => Player.RequestBuy(item.Key))>Buy $@item.Price</div>
+                                }
+                                else
+                                {
+                                    <div class="button small grey" @onclick=@(() => Player.RequestSell(item.Key))>Sell $@(item.Price / 2)</div>
+                                }
+                                @if (owned > 0 && Home)
+                                {
+                                    <div class="button small place" @onclick=@(() => Build(item.Key))>Place</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</root>
+
+@code {
+    const string Mine = "My things", Room = "Room";
+
+    public static BuildMenu Instance { get; private set; }
+    public string Name => "Furniture";
+    public bool IsOpen { get; private set; }
+
+    string Tab { get; set; } = Mine;
+    Player Player => Cinema.Player.Local;
+    bool Home => Player.IsValid() && Player.CanBuild;
+
+    public BuildMenu() => Instance = this;
+
+    public bool Open()
+    {
+        if (Player.InGame) return false;
+        if (Tab == Mine && Player.Items.Count == 0 && !Home) Tab = FurnitureCatalog.Categories.First();
+        IsOpen = true;
+        return true;
+    }
+
+    public void Close() => IsOpen = false;
+
+    void OnClose() => Player?.CloseMenu(this);
+
+    void Build(string key)
+    {
+        Player.CloseMenu(this);
+        Player.StartBuild(key);
+    }
+
+    protected override int BuildHash()
+    {
+        if (!IsOpen || !Player.IsValid()) return 0;
+        var items = 0;
+        foreach (var (key, count) in Player.Items) items += HashCode.Combine(key, count);
+        var condo = Cinema.Condo.Mine;
+        return HashCode.Combine(Tab, Player.Money, items, Home, condo?.Locked, condo?.PieceCount, condo?.WallStyle, condo?.FloorStyle);
+    }
+}

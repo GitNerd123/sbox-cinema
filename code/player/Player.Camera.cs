@@ -29,6 +29,13 @@ public sealed partial class Player
 
         var rot = EyeRotation * DrunkSway;
 
+        if (InGame)
+        {
+            Ball.UpdateCamera(Camera, rot);
+            SetBodyVisible(true);
+            return;
+        }
+
         if (ThirdPersonCamera)
         {
             var center = WorldPosition + Vector3.Up * 80;

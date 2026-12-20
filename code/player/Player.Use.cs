@@ -13,7 +13,7 @@ public sealed partial class Player
     public bool HideUsePrompt { get; set; } = false;
     public bool IsUsingSomething => Using is Component c && c.IsValid();
 
-    public bool IsUseDisabled() => IsMenuOpen;
+    public bool IsUseDisabled() => IsMenuOpen || InGame;
 
     /// <summary>
     /// Runs on the owning client. Interactables that change shared state should forward

@@ -34,6 +34,15 @@ public sealed partial class Player
         if (!Controller.IsValid())
             return;
 
+        if (InGame)
+        {
+            Controller.Velocity = Ball.Body.IsValid() ? Ball.Body.Velocity : Vector3.Zero;
+            WorldPosition = Ball.RiderPosition;
+            if (Controller.Velocity.WithZ(0).Length > 20f)
+                WorldRotation = Rotation.LookAt(Controller.Velocity.WithZ(0));
+            return;
+        }
+
         if (IsSeated)
         {
             Controller.Velocity = Vector3.Zero;
@@ -99,7 +108,7 @@ public sealed partial class Player
         Animator.IsSitting = IsSeated;
         Animator.Sitting = IsSeated ? CitizenAnimationHelper.SittingStyle.Chair1 : CitizenAnimationHelper.SittingStyle.None;
         Animator.WithVelocity(Controller.Velocity);
-        Animator.IsGrounded = Controller.IsOnGround;
+        Animator.IsGrounded = InGame || Controller.IsOnGround;
         Animator.WithLook(EyeAngles.Forward, 1f, 0.75f, 0.5f);
         Animator.DuckLevel = IsCrouching ? 1f : 0f;
         Animator.MoveStyle = Input.Down("Run")

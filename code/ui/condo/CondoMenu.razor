@@ -1,0 +1,63 @@
+@using System;
+@using System.Linq;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@implements IMenuScreen
+@attribute [StyleSheet("CondoMenus.scss")]
+
+@* The elevator: your own condo, everybody else's, and back to the plaza. *@
+<root class="@(IsOpen ? "visible" : "")">
+    @if (IsOpen)
+    {
+        <div class="container narrow">
+            <div class="header">
+                <div class="title">Starlight Residences</div>
+                <div class="button" @onclick=@OnClose>Close</div>
+            </div>
+            @if (Cinema.Condo.Mine == null)
+            {
+                <div class="label">All condos are taken right now. You can still visit people.</div>
+            }
+            <div class="floors">
+                @foreach (var condo in Cinema.Condo.All)
+                {
+                    <div class="floor @(condo.IsMine ? "mine" : "")">
+                        <div class="number">@condo.Number</div>
+                        <div class="name">@(condo.IsMine ? "Your condo" : condo.IsTaken ? condo.OwnerName : "Empty")</div>
+                        @if (condo.IsTaken && !condo.IsMine && condo.Locked)
+                        {
+                            <div class="closed">Locked</div>
+                        }
+                        else if (condo.IsTaken)
+                        {
+                            <div class="button" @onclick=@(() => condo.Enter())>@(condo.IsMine ? "Go home" : "Visit")</div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="button big" @onclick=@(() => Cinema.Player.Local?.GoToPlaza())>To the plaza</div>
+        </div>
+    }
+</root>
+
+@code {
+    public static CondoMenu Instance { get; private set; }
+    public string Name => "Condos";
+    public bool IsOpen { get; private set; }
+
+    public CondoMenu() => Instance = this;
+
+    public bool Open() => IsOpen = true;
+    public void Close() => IsOpen = false;
+    void OnClose() => Cinema.Player.Local?.CloseMenu(this);
+
+    protected override int BuildHash()
+    {
+        if (!IsOpen) return 0;
+        var hash = 1;
+        foreach (var condo in Cinema.Condo.All) hash = HashCode.Combine(hash, condo.OwnerId, condo.OwnerName, condo.Locked);
+        return hash;
+    }
+}

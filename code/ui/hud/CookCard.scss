@@ -1,0 +1,36 @@
+CookCard {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 110px;
+    flex-direction: column;
+    align-items: center;
+    font-family: Poppins;
+    color: #f2e6c4;
+
+    .card {
+        flex-direction: column;
+        align-items: center;
+        padding: 14px 22px;
+        background-color: rgba(20, 8, 10, 0.85);
+        border-bottom: 4px solid #c9a24b;
+    }
+
+    .title { font-size: 22px; }
+    .hint { font-size: 15px; opacity: 0.75; margin-top: 10px; }
+
+    .sides { margin-top: 10px; }
+    .side { margin: 0 4px; padding: 3px; border-radius: 4px; }
+    .side.hot { background-color: #ff7a1a; }
+    .bar { position: relative; width: 26px; height: 110px; background-color: rgba(255, 255, 255, 0.12); }
+    .level { position: absolute; left: 4px; right: 4px; bottom: 0; }
+    /* golden between 0.65 and 1.3 on a bar that ends at 1.6 */
+    .zone { position: absolute; left: 0; right: 0; bottom: 41%; height: 40%; background-color: rgba(120, 220, 110, 0.35); }
+
+    .cup { position: relative; margin-top: 10px; width: 90px; height: 140px; background-color: rgba(255, 255, 255, 0.12); border: 3px solid #f2e6c4; border-top: 0; overflow: hidden; }
+    .foam { position: absolute; left: 0; right: 0; bottom: 0; background-color: #f3e2bd; }
+    .drink { position: absolute; left: 0; right: 0; bottom: 0; }
+    .line { position: absolute; left: 0; right: 0; bottom: 88%; height: 3px; background-color: #78dc6e; z-index: 2; }
+
+    .verdict { margin-top: 14px; font-size: 30px; padding: 8px 20px; background-color: rgba(20, 8, 10, 0.85); color: #ffd66b; }
+}

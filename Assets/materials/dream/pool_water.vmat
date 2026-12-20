@@ -1,0 +1,17 @@
+Layer0
+{
+	shader "shaders/complex.shader"
+
+	F_SPECULAR 1
+
+	g_flModelTintAmount "1.000"
+	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
+	TextureColor "[0.020000 0.060000 0.110000 0.000000]"
+	TextureAmbientOcclusion "[1.000000 1.000000 1.000000 0.000000]"
+	TextureNormal "materials/dream/pool_normal.png"
+	TextureRoughness "[0.040000 0.040000 0.040000 0.000000]"
+	g_flMetalness "0.600"
+	g_vTexCoordScrollSpeed "[0.010 0.014]"
+	g_vTexCoordScale "[1.000 1.000]"
+	g_vTexCoordOffset "[0.000 0.000]"
+}

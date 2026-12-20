@@ -85,6 +85,7 @@ public sealed partial class Player : Component, IEyes
         EyeAngles = WorldRotation.Angles();
         if (Camera.IsValid())
             Camera.Enabled = true;
+        LoadSave();
     }
 
     protected override void OnDestroy()
@@ -96,6 +97,7 @@ public sealed partial class Player : Component, IEyes
     protected override void OnUpdate()
     {
         UpdateSeat();
+        UpdateBall();
         UpdateAnimation();
         if (IsProxy)
         {
@@ -108,6 +110,11 @@ public sealed partial class Player : Component, IEyes
         UpdateEyes();
         UpdateCamera();
         UpdateSnackModels();
+        TickBuild();
+        TickSave();
+        if (InGame)
+            return;
+
         TickUse();
         TickSnack();
     }

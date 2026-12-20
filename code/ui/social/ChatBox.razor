@@ -1,0 +1,92 @@
+@using System;
+@using System.Collections.Generic;
+@using System.Linq;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@implements IMenuScreen
+@attribute [StyleSheet("Social.scss")]
+
+<root class="@(IsOpen ? "open" : "")">
+    <div class="lines">
+        @foreach (var line in Lines.Where(l => IsOpen || l.Age < 12f).TakeLast(IsOpen ? 14 : 7))
+        {
+            <div class="line @(line.Name == null ? "info" : "")">
+                @if (line.Name != null)
+                {
+                    <div class="who">@line.Name</div>
+                }
+                <div class="text">@line.Text</div>
+            </div>
+        }
+    </div>
+    <TextEntry @ref=Entry class="entry" placeholder="Say something..." onsubmit=@Submit />
+</root>
+
+@code {
+    public const int MaxLength = 160;
+
+    public sealed class Line
+    {
+        public string Name { get; init; }
+        public string Text { get; init; }
+        public Guid From { get; init; }
+        public TimeSince Age { get; init; } = 0;
+    }
+
+    public static ChatBox Instance { get; private set; }
+    public static List<Line> Lines { get; } = new();
+
+    public string Name => "Chat";
+    public bool IsOpen { get; private set; }
+    TextEntry Entry { get; set; }
+    TimeSince _sinceClosed = 10;
+
+    public ChatBox() => Instance = this;
+
+    public bool Open()
+    {
+        if (_sinceClosed < 0.2f) return false; // the key that sent the message
+        IsOpen = true;
+        Entry.Text = "";
+        Entry.Focus();
+        return true;
+    }
+
+    public void Close()
+    {
+        IsOpen = false;
+        _sinceClosed = 0;
+        Entry.Blur();
+    }
+
+    void Submit()
+    {
+        var text = Entry.Text?.Trim();
+        Player.Local?.CloseMenu(this);
+        if (!string.IsNullOrEmpty(text)) Say(text);
+    }
+
+    /// <summary>Everyone hears it. The name comes from the connection, not from the sender.</summary>
+    [Rpc.Broadcast]
+    public static void Say(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        text = text.Replace('\n', ' ').Replace('\r', ' ');
+        if (text.Length > MaxLength) text = text[..MaxLength];
+        Add(Rpc.Caller?.DisplayName ?? "Someone", text, Rpc.CallerId);
+    }
+
+    /// <summary>Host: news for everyone.</summary>
+    [Rpc.Broadcast(NetFlags.HostOnly)]
+    public static void Announce(string text) => Add(null, text, Guid.Empty);
+
+    static void Add(string name, string text, Guid from)
+    {
+        Lines.Add(new Line { Name = name, Text = text, From = from });
+        if (Lines.Count > 60) Lines.RemoveAt(0);
+    }
+
+    protected override int BuildHash() => HashCode.Combine(IsOpen, Lines.Count, Lines.LastOrDefault(), Lines.Count(l => l.Age < 12f));
+}

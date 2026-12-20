@@ -1,0 +1,63 @@
+@using System;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@attribute [StyleSheet("CookCard.scss")]
+
+@* The hands-on food games: hot dog sides while rolling, cup level while pouring, and how it turned out. *@
+<root>
+    @if (Station is HotDogGrill grill)
+    {
+        <div class="card">
+            <div class="title">@grill.Title</div>
+            <div class="sides">
+                @for (var i = 0; i < HotDogGrill.Sides; i++)
+                {
+                    var done = grill.Doneness(i);
+                    <div class="side @(i == grill.HotSide ? "hot" : "")">
+                        <div class="bar">
+                            <div class="zone" />
+                            <div class="level" style="height: @(Math.Min(done / 1.6f, 1f) * 100f)%; background-color: @HotDogGrill.Colour(done).Hex;" />
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="hint">@grill.Hint</div>
+        </div>
+    }
+    else if (Station is SodaTap tap)
+    {
+        <div class="card">
+            <div class="title">@tap.Title</div>
+            <div class="cup">
+                <div class="line" />
+                <div class="foam" style="height: @((tap.Fill + tap.Foam) * 100f)%;" />
+                <div class="drink" style="height: @(tap.Fill * 100f)%; background-color: @tap.Drink.Hex;" />
+            </div>
+            <div class="hint">@tap.Hint</div>
+        </div>
+    }
+    @if (ShowVerdict)
+    {
+        <div class="verdict">@FoodStation.LastVerdict.Text</div>
+    }
+</root>
+
+@code {
+    FoodStation Station => FoodStation.Active;
+    bool ShowVerdict => FoodStation.LastVerdict.Age < 3.5f && Player.Local is { InGame: false };
+
+    protected override int BuildHash()
+    {
+        var showing = ShowVerdict;
+        if (Station is HotDogGrill grill)
+        {
+            var hash = HashCode.Combine(grill, grill.HotSide, showing);
+            for (var i = 0; i < HotDogGrill.Sides; i++) hash = HashCode.Combine(hash, grill.Doneness(i));
+            return hash;
+        }
+        if (Station is SodaTap tap) return HashCode.Combine(tap, tap.Fill, tap.Foam, showing);
+        return HashCode.Combine(showing, FoodStation.LastVerdict.Text);
+    }
+}

@@ -1,0 +1,77 @@
+@using System;
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Cinema.UI
+@inherits Panel
+@attribute [StyleSheet("GameCard.scss")]
+
+@* What you need to know while playing a mini game, and while furnishing your condo. *@
+<root>
+    @if (Player?.Ball is RaceBall race && race.IsValid())
+    {
+        <div class="card">
+            <div class="title">Ball Race</div>
+            <div class="stats">
+                <div class="stat">Level @(race.Level + 1) / @((race.Course as RaceCourse)?.Levels.Count)</div>
+                <div class="stat">@race.Seconds.ToString("0.0") s</div>
+                <div class="stat">@race.Gems gems</div>
+            </div>
+            <div class="hint">Move keys to roll. Get to the glowing gate. @UseKey to leave.</div>
+        </div>
+    }
+    else if (Player?.Ball is GolfBall golf && golf.IsValid() && golf.CurrentHole != null)
+    {
+        <div class="card">
+            <div class="title">Hole @(golf.Hole + 1) / @((golf.Course as GolfCourse)?.Holes.Count)</div>
+            <div class="stats">
+                <div class="stat">Par @golf.CurrentHole.Par</div>
+                <div class="stat">Strokes @golf.Strokes</div>
+                <div class="stat">Total @(golf.Total)</div>
+            </div>
+            <div class="power"><div class="level" style="width: @(golf.Power * 100f)%;" /></div>
+            <div class="hint">@(golf.IsReady ? "Aim, hold left click, let go to hit. Right click cancels." : "Rolling...") @UseKey to leave.</div>
+        </div>
+    }
+    else if (Player is { IsBuilding: true, IsMenuOpen: false })
+    {
+        <div class="card">
+            @if (Player.Held != null)
+            {
+                <div class="title">@Player.Held.Name @(Player.Moving == null ? $"(you have {Player.CountItem(Player.Held.Key)})" : "")</div>
+                <div class="hint">Left click: place. Right click: cancel. Wheel: turn. @RunKey + wheel: higher or lower. Hold @WalkKey for fine steps.</div>
+            }
+            else
+            {
+                <div class="title">@(Player.BuildTarget?.Item?.Name ?? "Look at something to move it")</div>
+                <div class="hint">Left click: move it. Right click: put it away. @MenuKey: menu and done.</div>
+            }
+        </div>
+    }
+    else if (Player is { CanBuild: true, IsMenuOpen: false, IsUsingSomething: false })
+    {
+        <div class="tip">Press @MenuKey to decorate your condo</div>
+    }
+    @if (GameBall.Notice.Age < 2.5f)
+    {
+        <div class="notice">@GameBall.Notice.Text</div>
+    }
+</root>
+
+@code {
+    Player Player => Cinema.Player.Local;
+    string UseKey => Input.GetButtonOrigin("use")?.ToUpper();
+    string MenuKey => Input.GetButtonOrigin("Menu")?.ToUpper();
+    string RunKey => Input.GetButtonOrigin("Run")?.ToUpper();
+    string WalkKey => Input.GetButtonOrigin("Walk")?.ToUpper();
+
+    protected override int BuildHash()
+    {
+        var player = Player;
+        if (!player.IsValid()) return 0;
+        var notice = GameBall.Notice.Age < 2.5f ? GameBall.Notice.Text : null;
+        if (player.Ball is RaceBall race && race.IsValid()) return HashCode.Combine(race.Level, (int)(race.Seconds * 10), race.Gems, notice);
+        if (player.Ball is GolfBall golf && golf.IsValid()) return HashCode.Combine(golf.Hole, golf.Strokes, golf.Total, golf.Power, golf.IsReady, notice);
+        return HashCode.Combine(player.IsBuilding, player.Held, player.Moving, player.BuildTarget, player.IsMenuOpen, player.CanBuild, notice,
+            player.Held == null ? 0 : player.CountItem(player.Held.Key));
+    }
+}

@@ -39,7 +39,8 @@ public sealed partial class Player
 	private void TickSnack()
 	{
 		_drunk = MathX.Clamp( _drunk - Time.Delta / 90f, 0f, 1f );
-		if ( !HasSnack || IsMenuOpen ) return;
+		// The mouse buttons belong to the grill or the tap while busy there.
+		if ( !HasSnack || IsMenuOpen || IsBuilding || FoodStation.Active != null ) return;
 
 		if ( Input.Down( "attack1" ) && _sinceEat > EatDelay )
 		{
